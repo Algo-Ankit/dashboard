@@ -15,10 +15,10 @@ export function PreviewPage() {
           className="flex flex-wrap items-center justify-between gap-gutter-lg p-gutter-xl"
         >
           <div className="flex min-w-0 flex-col gap-gutter-xs">
-            <h1 className="font-display text-display-md-mobile text-on-surface md:text-display-md">
+            <h1 className="text-display-md-mobile text-on-surface md:text-display-md">
               Component preview
             </h1>
-            <p className="font-body text-body-md text-muted">
+            <p className="text-body-md text-muted">
               Development and tests only. Every component and state on the fabric.
             </p>
           </div>

@@ -10,7 +10,7 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
 }
 
 const base =
-  "inline-flex items-center justify-center gap-gutter-sm rounded-md font-label text-label-lg transition-colors";
+  "inline-flex items-center justify-center gap-gutter-sm rounded-md text-label-lg transition-colors";
 
 const variants: Record<ButtonVariant, string> = {
   primary:

@@ -26,7 +26,7 @@ export function Tag({ tone = "neutral", children }: TagProps) {
   return (
     <span
       className={cx(
-        "inline-flex max-w-full items-center gap-gutter-xs rounded-sm px-gutter-sm py-0.5 font-label text-label-md",
+        "inline-flex max-w-full items-center gap-gutter-xs rounded-sm px-gutter-sm py-0.5 text-label-md",
         tones[tone],
       )}
     >

@@ -9,7 +9,7 @@ function HomePlaceholder() {
     <>
       <FabricBackground />
       <main className="p-page-padding">
-        <h1 className="font-display text-display-md-mobile text-on-surface">PersAI Dashboard</h1>
+        <h1 className="text-display-md-mobile text-on-surface">PersAI Dashboard</h1>
       </main>
     </>
   );

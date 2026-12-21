@@ -11,6 +11,7 @@
   .card,
   .dialog-panel {
     corner-shape: squircle;
+    border-radius: 40px;
   }
 }
 

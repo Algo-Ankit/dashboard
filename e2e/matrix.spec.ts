@@ -57,7 +57,9 @@ for (const viewport of viewports) {
         expect(small).toEqual([]);
       });
 
-      test("cards are glass with 24px corners and nested cards are flat", async ({ page }) => {
+      test("cards are glass with corners as round as a 24px circle and nested cards are flat", async ({
+        page,
+      }) => {
         const styles = await page.evaluate(() => {
           const read = (selector: string) => {
             const element = document.querySelector(selector);
@@ -77,7 +79,7 @@ for (const viewport of viewports) {
             squircleSupported: CSS.supports("corner-shape", "squircle"),
           };
         });
-        expect(styles.card.radius).toBe("24px");
+        expect(styles.card.radius).toBe(styles.squircleSupported ? "40px" : "24px");
         expect(styles.card.blur).toContain("blur(30px)");
         expect(styles.card.background).toMatch(/rgba\(/);
         if (styles.squircleSupported)

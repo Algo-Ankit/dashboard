@@ -13,8 +13,8 @@ export function EmptyState({ title, description, action }: EmptyStateProps) {
       <span className="text-muted">
         <BoxIcon />
       </span>
-      <h2 className="font-headline text-headline-md text-on-surface">{title}</h2>
-      <p className="font-body text-body-md text-muted">{description}</p>
+      <h2 className="text-headline-md text-on-surface">{title}</h2>
+      <p className="text-body-md text-muted">{description}</p>
       {action}
     </div>
   );

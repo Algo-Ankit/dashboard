@@ -14,7 +14,7 @@ export function ThemeControl() {
 
   return (
     <fieldset className="flex min-w-0 flex-col gap-gutter-xs">
-      <legend className="mb-gutter-xs font-label text-label-md text-muted">Theme</legend>
+      <legend className="mb-gutter-xs text-label-md text-muted">Theme</legend>
       <div className="inline-flex max-w-full rounded-md border border-outline bg-surface p-gutter-xs">
         {options.map((option) => (
           <label key={option.value} className="relative">
@@ -28,7 +28,7 @@ export function ThemeControl() {
               }}
               className="peer absolute inset-0 size-full cursor-pointer opacity-0"
             />
-            <span className="block min-h-9 rounded-sm px-gutter-md py-gutter-sm font-label text-label-md text-on-surface transition-colors peer-checked:bg-primary peer-checked:text-on-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">
+            <span className="block min-h-9 rounded-sm px-gutter-md py-gutter-sm text-label-md text-on-surface transition-colors peer-checked:bg-primary peer-checked:text-on-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">
               {option.label}
             </span>
           </label>

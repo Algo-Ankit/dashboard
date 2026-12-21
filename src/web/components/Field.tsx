@@ -18,7 +18,7 @@ export function Field({ label, hint, error, required, ...inputProps }: FieldProp
 
   return (
     <div className="flex min-w-0 flex-col gap-gutter-xs">
-      <label htmlFor={id} className="font-label text-label-lg text-on-surface">
+      <label htmlFor={id} className="text-label-lg text-on-surface">
         {label}
         {required ? <span className="text-muted"> (required)</span> : null}
       </label>
@@ -28,19 +28,19 @@ export function Field({ label, hint, error, required, ...inputProps }: FieldProp
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy || undefined}
         className={cx(
-          "min-h-11 w-full min-w-0 rounded-md border bg-surface px-gutter-md py-gutter-sm font-body text-body-md text-on-surface placeholder:text-muted",
+          "min-h-11 w-full min-w-0 rounded-md border bg-surface px-gutter-md py-gutter-sm text-body-md text-on-surface placeholder:text-muted",
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
           error ? "border-danger" : "border-outline",
         )}
         {...inputProps}
       />
       {hint ? (
-        <p id={hintId} className="font-body text-body-sm text-muted">
+        <p id={hintId} className="text-body-sm text-muted">
           {hint}
         </p>
       ) : null}
       {error ? (
-        <p id={errorId} role="alert" className="font-label text-label-md text-danger">
+        <p id={errorId} role="alert" className="text-label-md text-danger">
           {error}
         </p>
       ) : null}

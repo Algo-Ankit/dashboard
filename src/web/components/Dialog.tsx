@@ -40,10 +40,10 @@ export function Dialog({ control, title, children, actions }: DialogProps) {
       }}
     >
       <div className="dialog-panel flex flex-col gap-gutter-lg rounded-lg border border-outline bg-surface p-gutter-xl [overflow-wrap:anywhere]">
-        <h2 id={titleId} className="font-headline text-headline-md text-on-surface">
+        <h2 id={titleId} className="text-headline-md text-on-surface">
           {title}
         </h2>
-        <div className="font-body text-body-md text-muted">{children}</div>
+        <div className="text-body-md text-muted">{children}</div>
         {actions ? <div className="flex flex-wrap justify-end gap-gutter-md">{actions}</div> : null}
       </div>
     </dialog>

@@ -8,12 +8,10 @@ const longWord =
 export function CardsSection() {
   return (
     <Section title="Cards">
-      <p className="font-body text-body-md text-muted">
-        A card on a card is flattened to a solid surface.
-      </p>
+      <p className="text-body-md text-muted">A card on a card is flattened to a solid surface.</p>
       <Card className="flex flex-col gap-gutter-sm p-gutter-lg" data-testid="nested-card">
-        <h3 className="font-title text-title-md text-on-surface">Nested card</h3>
-        <p data-testid="long-word" className="font-body text-body-md text-on-surface">
+        <h3 className="text-title-md text-on-surface">Nested card</h3>
+        <p data-testid="long-word" className="text-body-md text-on-surface">
           {longWord}
         </p>
       </Card>
@@ -24,11 +22,11 @@ export function CardsSection() {
 export function TypeSection() {
   return (
     <Section title="Type and rupees">
-      <p className="font-display text-display-md-mobile text-on-surface">₹1,24,500</p>
-      <p className="font-body text-body-md text-on-surface">
+      <p className="text-display-md-mobile text-on-surface">₹1,24,500</p>
+      <p className="text-body-md text-on-surface">
         Order amount ₹30,400 of orders waiting, 2 are late.
       </p>
-      <p className="font-body text-body-sm text-muted">Smallest text is 13px.</p>
+      <p className="text-body-sm text-muted">Smallest text is 13px.</p>
     </Section>
   );
 }
@@ -40,7 +38,7 @@ export function StatesSection() {
       <Card as="section" aria-labelledby="state-loading-title">
         <h2
           id="state-loading-title"
-          className="px-gutter-xl pt-gutter-xl font-headline text-headline-md text-on-surface"
+          className="px-gutter-xl pt-gutter-xl text-headline-md text-on-surface"
         >
           Loading state
         </h2>
@@ -49,7 +47,7 @@ export function StatesSection() {
       <Card as="section" aria-labelledby="state-empty-title">
         <h2
           id="state-empty-title"
-          className="px-gutter-xl pt-gutter-xl font-headline text-headline-md text-on-surface"
+          className="px-gutter-xl pt-gutter-xl text-headline-md text-on-surface"
         >
           Empty state
         </h2>
@@ -62,7 +60,7 @@ export function StatesSection() {
       <Card as="section" aria-labelledby="state-error-title">
         <h2
           id="state-error-title"
-          className="px-gutter-xl pt-gutter-xl font-headline text-headline-md text-on-surface"
+          className="px-gutter-xl pt-gutter-xl text-headline-md text-on-surface"
         >
           Error state
         </h2>

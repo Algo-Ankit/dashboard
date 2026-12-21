@@ -15,8 +15,8 @@ export function ErrorState({ title, description, onRetry, retrying = false }: Er
         <AlertIcon />
       </span>
       <div className="flex flex-col gap-gutter-xs">
-        <h2 className="font-headline text-headline-md text-on-surface">{title}</h2>
-        <p className="font-body text-body-md text-muted">{description}</p>
+        <h2 className="text-headline-md text-on-surface">{title}</h2>
+        <p className="text-body-md text-muted">{description}</p>
       </div>
       <Button pending={retrying} pendingLabel="Retrying" onClick={onRetry}>
         Retry
