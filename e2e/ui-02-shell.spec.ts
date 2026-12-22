@@ -4,6 +4,7 @@ import { schemes, viewports } from "./helpers.js";
 import { allScreensOn, expect, signIn, test } from "./support/app.js";
 
 const sections = ["Home", "Orders", "Products", "Inventory", "Shipping", "Insights"];
+const headings: Record<string, RegExp> = { Orders: /to pack/, Inventory: /within 5 days/ };
 
 async function open(page: Page, address = "/dashboard"): Promise<void> {
   await page.goto(address);
@@ -45,7 +46,7 @@ test.describe("on a PC", () => {
       await nav(page)
         .getByRole("link", { name: new RegExp(`^${section}`) })
         .click();
-      const heading = section === "Orders" ? /to pack/ : section;
+      const heading = headings[section] ?? section;
       await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
       await expect(
         nav(page).getByRole("link", { name: new RegExp(`^${section}`) }),
