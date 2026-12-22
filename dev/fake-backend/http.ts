@@ -15,6 +15,10 @@ export class FakeError extends Error {
 }
 
 export const empty = z.strictObject({});
+export const listFields = {
+  limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.int().min(1).max(50)).optional(),
+  cursor: z.string().min(1).max(256).optional(),
+};
 type Method = "get" | "post" | "patch" | "put" | "delete";
 type Handler = (req: Request, res: Response) => void | Promise<void>;
 
@@ -81,6 +85,34 @@ export function sendError(error: unknown, _req: Request, res: Response, next: Ne
 
 export function notFound(): never {
   throw new FakeError(404, "ROUTE_NOT_FOUND");
+}
+
+export function fromMap<Item>(map: Map<string, Item>, id: string, code: string): Item {
+  const item = map.get(id);
+  if (item === undefined) throw new FakeError(404, code);
+  return item;
+}
+
+export function paginate<Item>(
+  items: Item[],
+  query: z.output<z.ZodObject<typeof listFields>>,
+  key: (item: Item) => string,
+) {
+  const limit = query.limit ?? 20;
+  const cursorFor = (item: Item) => Buffer.from(key(item)).toString("base64url");
+  const position =
+    query.cursor === undefined ? -1 : items.findIndex((item) => cursorFor(item) === query.cursor);
+  if (query.cursor !== undefined && position < 0) {
+    throw new FakeError(400, "VALIDATION_ERROR", {
+      issues: [{ path: "query.cursor", message: "Invalid cursor" }],
+    });
+  }
+  const slice = items.slice(position + 1, position + 1 + limit);
+  const last = slice.at(-1);
+  return {
+    items: slice,
+    next_cursor: position + 1 + limit < items.length && last !== undefined ? cursorFor(last) : null,
+  };
 }
 
 export type Register = ReturnType<typeof registerRoutes>;

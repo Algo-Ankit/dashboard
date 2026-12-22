@@ -1,6 +1,6 @@
 import type { Request } from "express";
 import { z } from "zod";
-import { FakeError, empty, parse, type Register } from "./http.ts";
+import { FakeError, empty, fromMap, parse, type Register } from "./http.ts";
 import type { State } from "./state.ts";
 
 const cookieName = "admin_session";
@@ -58,7 +58,11 @@ export function createAuth(state: State) {
     const store = user.stores.find((candidate) => candidate.id === req.get("X-Store-Id"));
     if (store === undefined) throw new FakeError(403, "ADMIN_STORE_FORBIDDEN");
     if (active && store.status !== "active") throw new FakeError(409, "STORE_NOT_ACTIVE");
-    return { store, actor: `admin:${user.admin.id}` };
+    return {
+      store,
+      shop: fromMap(state.shops, store.id, "ADMIN_STORE_FORBIDDEN"),
+      actor: `admin:${user.admin.id}`,
+    };
   }
 
   function mount(register: Register): void {
@@ -97,3 +101,4 @@ export function createAuth(state: State) {
 }
 
 export const requestLimit = (now: () => number) => counter(now, 60_000, 600);
+export type Auth = ReturnType<typeof createAuth>;
