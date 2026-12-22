@@ -3,8 +3,6 @@ import { z } from "zod";
 const count = z.int().nonnegative();
 const instant = z.iso.datetime();
 const text = z.string().nullable();
-const paymentStatus = z.enum(["paid", "refund_pending", "refunded"]);
-const fulfillmentStatus = z.enum(["unfulfilled", "shipped", "delivered", "cancelled"]);
 
 export const ordersSummaryAnswer = z.object({
   to_pack: count,
@@ -23,8 +21,8 @@ export const orderSearchBody = z.strictObject({
 export const orderRow = z.object({
   order_id: z.string().min(1),
   order_number: z.union([z.string(), count]),
-  payment_status: paymentStatus,
-  fulfillment_status: fulfillmentStatus,
+  payment_status: z.string(),
+  fulfillment_status: z.string(),
   total_paise: count,
   item_count: count,
   customer: z.object({ name: text, phone: text }),
@@ -82,8 +80,8 @@ export const orderDetailFields = z.object({
   order_id: z.string().min(1),
   order_number: orderRow.shape.order_number,
   status: z.string(),
-  payment_status: paymentStatus,
-  fulfillment_status: fulfillmentStatus,
+  payment_status: z.string(),
+  fulfillment_status: z.string(),
   currency: z.string(),
   pricing: z.object({
     subtotal_paise: count,

@@ -186,6 +186,22 @@ describe("other tabs", () => {
   });
 });
 
+describe("orders from before the status list", () => {
+  it("still lists and opens them, with the status the backend holds", async () => {
+    const { addOrder, owner } = await start();
+    const order = addOrder(HOUR, (made) => {
+      Object.assign(made, { payment_status: "cod", fulfillment_status: "processing" });
+    });
+    const answer = await search({ tab: "all" });
+    expect(answer.items[0]).toMatchObject({
+      order_id: order.order_id,
+      payment_status: "cod",
+      fulfillment_status: "processing",
+    });
+    expect((await owner.get(`/orders/${order.order_id}`)).status).toBe(200);
+  });
+});
+
 describe("search text", () => {
   it.each(["9000000002", "+91 90000-00002", "09000000002", "90000 00002"])(
     "reads %s as a phone without logging it",
@@ -323,6 +339,20 @@ describe("what the server keeps", () => {
       expect(kept).not.toContain(secret);
       expect(JSON.stringify(log.mock.calls)).not.toContain(secret);
     }
+  });
+
+  it("logs the type of an unexpected error and nothing it says", async () => {
+    const memory = createDetailMemory();
+    memory.orders.get = () => {
+      throw new TypeError("Hidden Person +919111111111");
+    };
+    const { addOrder, owner, log } = await start({ memory });
+    addOrder(HOUR);
+    const response = await owner.post("/orders/search", { tab: "to_pack" });
+    expect(response.status).toBe(500);
+    const lines = JSON.stringify(log.mock.calls);
+    expect(lines).toContain("TypeError");
+    expect(lines).not.toContain("Hidden");
   });
 
   it("reads an order detail only once for the lists", async () => {

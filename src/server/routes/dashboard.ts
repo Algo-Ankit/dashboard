@@ -49,6 +49,9 @@ function writeError(
     return;
   }
   const failure = normaliseError(error);
+  if (failure.status === 500) {
+    res.locals["error"] = error instanceof Error ? error.constructor.name : typeof error;
+  }
   if (failure.retryAfter !== undefined) res.setHeader("Retry-After", failure.retryAfter);
   res
     .status(failure.status)
@@ -104,6 +107,7 @@ function audit(log: (line: string) => void): RequestHandler {
           method: req.method,
           route: z.string().safeParse(res.locals["route"]).data ?? null,
           status: res.statusCode,
+          error: z.string().safeParse(res.locals["error"]).data,
           time_ms: Math.round(performance.now() - began),
         }),
       );
