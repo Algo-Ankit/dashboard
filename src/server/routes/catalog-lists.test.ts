@@ -10,6 +10,7 @@ import {
 import type { Product } from "../../../dev/fake-backend/catalog-data.js";
 import { productListAnswer } from "../../shared/api/catalog.js";
 import { errorEnvelope } from "../../shared/api/errors.js";
+import { inventoryAnswer } from "../../shared/api/inventory.js";
 
 let harness: Harness;
 afterEach(async () => {
@@ -191,6 +192,41 @@ it("shares one product detail read across overlapping catalogue versions", async
   expect(
     harness.requested().filter((path) => path === `/admin/products/${product.id}`),
   ).toHaveLength(1);
+});
+
+it("reuses a product detail cached while inventory workers are busy", async () => {
+  const events = new EventEmitter();
+  const workersBusy = once(events, "workersBusy");
+  const release = once(events, "release");
+  let blocked = 0;
+  const { owner, product } = await catalog({
+    intercept: (url, init) => {
+      if (!url.pathname.startsWith("/admin/products/") || url.pathname === detailPath) {
+        return undefined;
+      }
+      if (++blocked === 8) events.emit("workersBusy");
+      return release.then(() => fetch(url, init));
+    },
+  });
+  addProducts(product, 8, "active");
+  product.created_at = new Date(NOW - HOUR).toISOString();
+  product.title = "Queued product";
+  const detailPath = `/admin/products/${product.id}`;
+  const inventory = Promise.resolve(owner.get("/inventory"));
+  try {
+    await workersBusy;
+    expect(harness.requested()).not.toContain(detailPath);
+    expect(await owner.get("/products?q=Queued")).toMatchObject({
+      status: 200,
+      body: { items: [{ id: product.id }] },
+    });
+  } finally {
+    events.emit("release");
+  }
+  const response = await inventory;
+  expect(response.status).toBe(200);
+  expect(inventoryAnswer.parse(response.body).items).toHaveLength(9);
+  expect(harness.requested().filter((path) => path === detailPath)).toHaveLength(1);
 });
 
 it("stops refreshing inventory after one retry while catalogue versions keep changing", async () => {
