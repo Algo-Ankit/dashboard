@@ -8,6 +8,7 @@ import {
   searchProblem,
   waitingText,
   restockText,
+  refundReason,
 } from "./order-text.js";
 
 const paid = Date.parse("2026-01-01T12:00:00.000Z");
@@ -98,5 +99,17 @@ describe("restockText", () => {
 
   it("says when the seller left the stock out", () => {
     expect(restockText(line, false)).toBe("Basket: not put back in stock");
+  });
+});
+
+describe("refundReason", () => {
+  it.each([
+    ["duplicate_payment", "Paid twice"],
+    ["paid_after_expiry", "Paid too late"],
+    ["amount_mismatch", "Wrong amount"],
+    ["currency_mismatch", "Wrong currency"],
+    ["something_new", "Payment to return"],
+  ])("names %s", (reason, label) => {
+    expect(refundReason(reason)).toBe(label);
   });
 });

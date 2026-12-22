@@ -268,7 +268,7 @@ describe("refunds tab", () => {
     owner.shop.orders.delete(stray.order_id);
     const lists = [
       createRefund(pending, "order_cancelled", at(2 * HOUR)),
-      createRefund(stray, "late_payment", at(HOUR), null),
+      createRefund(stray, "paid_after_expiry", at(HOUR), null),
     ];
     for (const refund of lists) owner.shop.refunds.set(refund.checkout_id, refund);
     return { pending, stray };
@@ -285,7 +285,7 @@ describe("refunds tab", () => {
       customer_name: "Sample customer",
       phone: "+919000000009",
       amount_paise: stray.pricing.total_paise,
-      reason: "late_payment",
+      reason: "paid_after_expiry",
       mode: "test",
       detected_at: new Date(NOW - HOUR).toISOString(),
     });
@@ -311,7 +311,7 @@ describe("refunds tab", () => {
       });
       const other = addOrder((index + 1) * MINUTE);
       owner.shop.orders.delete(other.order_id);
-      const refund = createRefund(other, "late_payment", order.created_at, null);
+      const refund = createRefund(other, "paid_after_expiry", order.created_at, null);
       owner.shop.refunds.set(refund.checkout_id, refund);
     }
     const seen = await everyPage({ tab: "refunds" });

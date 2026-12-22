@@ -256,7 +256,7 @@ describe("cancel and refund", () => {
       flagged_at: order.created_at,
       issues: [
         {
-          reason: "late_payment",
+          reason: "paid_after_expiry",
           razorpay_payment_id: payment,
           amount_paise: 100,
           currency: "INR",

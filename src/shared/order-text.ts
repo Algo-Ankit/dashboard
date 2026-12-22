@@ -54,8 +54,9 @@ export function paymentLabel(status: string): string {
 
 const refundReasons: Record<string, string> = {
   duplicate_payment: "Paid twice",
-  late_payment: "Paid too late",
+  paid_after_expiry: "Paid too late",
   amount_mismatch: "Wrong amount",
+  currency_mismatch: "Wrong currency",
 };
 
 export function refundReason(reason: string): string {
