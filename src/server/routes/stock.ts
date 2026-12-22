@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { recordId, variantId } from "../../shared/api/catalog.js";
 import { adjustedStock, stockAdjustment } from "../../shared/api/inventory.js";
 import { productDetailFor } from "../backend/catalog.js";
@@ -7,6 +8,13 @@ import type { SignedIn } from "./order-routes.js";
 import type { Route } from "./route.js";
 
 type Backend = ReturnType<typeof createBackendClient>;
+
+function backendBody(input: z.output<typeof stockAdjustment>) {
+  if ("delta" in input) return input;
+  const { expected_version, on_hand, seen_on_hand, track_inventory } = input;
+  const delta = on_hand - seen_on_hand;
+  return { expected_version, track_inventory, ...(delta === 0 ? {} : { delta }) };
+}
 
 async function checkOnHand(
   backend: Backend,
@@ -45,8 +53,7 @@ export function stockRoute(backend: Backend, signedIn: SignedIn): Route {
       if ("seen_on_hand" in input) {
         await checkOnHand(backend, scope, { id, variant }, input.seen_on_hand);
       }
-      const delta = "delta" in input ? input.delta : input.on_hand - input.seen_on_hand;
-      const body = { expected_version: input.expected_version, delta };
+      const body = backendBody(input);
       const path = `/admin/products/${id}/variants/${variant}/stock`;
       const answer = await backend({ path, schema: adjustedStock, scope, method: "PATCH", body });
       res.status(answer.status).json(answer.body);

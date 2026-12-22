@@ -65,6 +65,36 @@ it("refuses Set to with the number already seen before any backend write", async
   expect(harness.requested().filter((url) => url.endsWith("/stock"))).toEqual([]);
 });
 
+it.each([
+  { on_hand: 20, available: 18 },
+  { on_hand: 12, available: 10 },
+])("starts tracking an untracked variant with a count of $on_hand", async (counted) => {
+  const { owner, variant, path } = await stock();
+  variant.inventory.track_inventory = false;
+  const { on_hand } = counted;
+  expect(
+    await owner.patch(path, {
+      expected_version: 1,
+      on_hand,
+      seen_on_hand: 12,
+      track_inventory: true,
+    }),
+  ).toMatchObject({ status: 200, body: { ...counted, track_inventory: true, version: 2 } });
+});
+
+it("refuses to stop tracking, or to start tracking without a count", async () => {
+  const { owner, path } = await stock();
+  for (const change of [
+    { on_hand: 20, seen_on_hand: 12, track_inventory: false },
+    { delta: 1, track_inventory: true },
+    { track_inventory: true },
+  ]) {
+    const result = await owner.patch(path, { expected_version: 1, ...change });
+    expect(result.status).toBe(400);
+    expect(codeOf(result.body)).toBe("VALIDATION_ERROR");
+  }
+});
+
 it("sets observed stock, protects reserved units and lets only one versioned writer succeed", async () => {
   const { owner, path } = await stock();
   const below = await owner.patch(path, { expected_version: 1, on_hand: 1, seen_on_hand: 12 });

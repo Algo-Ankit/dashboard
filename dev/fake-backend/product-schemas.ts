@@ -109,6 +109,9 @@ export const stockBody = z.union([
       .max(1_000_000)
       .refine((delta) => delta !== 0),
   }),
+  z
+    .strictObject(stockFlags)
+    .refine((body) => body.track_inventory !== undefined || body.allow_backorder !== undefined),
 ]);
 export const archiveQuery = z.strictObject({
   expected_version: z.string().regex(/^\d+$/).transform(Number).pipe(versionNumber),

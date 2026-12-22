@@ -12,8 +12,13 @@ export const stockAdjustment = z.union([
       .refine((delta) => delta !== 0),
   }),
   z
-    .strictObject({ expected_version: version, on_hand: onHand, seen_on_hand: onHand })
-    .refine(({ on_hand, seen_on_hand }) => on_hand !== seen_on_hand),
+    .strictObject({
+      expected_version: version,
+      on_hand: onHand,
+      seen_on_hand: onHand,
+      track_inventory: z.literal(true).optional(),
+    })
+    .refine((body) => body.on_hand !== body.seen_on_hand || body.track_inventory === true),
 ]);
 
 export const adjustedStock = editedRecord.extend({

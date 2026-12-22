@@ -209,7 +209,8 @@ export function updateStock(
   const product = structuredClone(before);
   const variant = variantFor(product, body.variant_id);
   const previous = variant.inventory;
-  const onHand = "on_hand" in body ? body.on_hand : previous.on_hand + body.delta;
+  const delta = "delta" in body ? body.delta : 0;
+  const onHand = "on_hand" in body ? body.on_hand : previous.on_hand + delta;
   variant.inventory = {
     ...previous,
     ...stockCount(onHand, previous),
