@@ -203,6 +203,16 @@ test.describe("on a phone", () => {
     await allScreensOn(page);
   });
 
+  test("says when logging out did not work", async ({ page }) => {
+    await open(page);
+    await page.route("**/api/dashboard/session", (route) =>
+      route.request().method() === "DELETE" ? route.abort() : route.continue(),
+    );
+    await nav(page).getByRole("button", { name: "More" }).click();
+    await page.getByRole("button", { name: "Log out" }).click();
+    await expect(page.getByRole("alert")).toHaveText("Could not log you out. Try again.");
+  });
+
   test("has a bottom bar, and More closes on Back and Escape", async ({ page }) => {
     await open(page);
     for (const section of ["Home", "Orders", "Products", "Inventory"]) {

@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { signOut, type Session } from "../data/session.js";
 import { isOn } from "../features.js";
@@ -8,13 +8,13 @@ const item = "nav-item block w-full px-gutter-sm py-gutter-xs text-left text-lab
 export function AccountLinks({ session, replace }: { session: Session; replace?: boolean }) {
   const [problem, setProblem] = useState(false);
 
-  const navigate = useNavigate();
+  const router = useRouter();
 
   const logOut = async () => {
     setProblem(false);
     try {
-      await navigate({ to: "/", replace: true });
       await signOut();
+      await router.navigate({ to: "/", replace: true });
     } catch {
       setProblem(true);
     }
