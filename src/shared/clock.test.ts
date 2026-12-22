@@ -71,6 +71,30 @@ describe("IST calendar", () => {
     });
   });
 
+  it("rejects invalid day counts and end-day offsets", () => {
+    const instant = "2026-12-20T12:00:00Z";
+    for (const days of [0.5, 0, -1, Number.MAX_SAFE_INTEGER + 1, NaN, Infinity]) {
+      expect
+        .soft(() => istDayRange(instant, { days }), `days=${String(days)}`)
+        .toThrow(
+          expect.objectContaining({
+            name: "RangeError",
+            message: "days must be a positive safe integer",
+          }),
+        );
+    }
+    for (const endDayOffset of [0.5, Number.MIN_SAFE_INTEGER - 1, NaN, Infinity]) {
+      expect
+        .soft(() => istDayRange(instant, { endDayOffset }), `endDayOffset=${String(endDayOffset)}`)
+        .toThrow(
+          expect.objectContaining({
+            name: "RangeError",
+            message: "endDayOffset must be a safe integer",
+          }),
+        );
+    }
+  });
+
   it("every generated instant falls within its IST calendar day", () => {
     return fc.assert(
       fc.property(fc.integer({ min: 0, max: Date.UTC(2100, 0, 1) }), (instant) => {

@@ -100,6 +100,12 @@ export function istDayRange(
   instant: Instant,
   { days = 1, endDayOffset = 0 }: { days?: number; endDayOffset?: number } = {},
 ) {
+  if (!Number.isSafeInteger(days) || days <= 0) {
+    throw new RangeError("days must be a positive safe integer");
+  }
+  if (!Number.isSafeInteger(endDayOffset)) {
+    throw new RangeError("endDayOffset must be a safe integer");
+  }
   const localDay = Math.floor(istLocalMs(instant) / DAY_MS);
   const end = (localDay + endDayOffset + 1) * DAY_MS;
   return {
