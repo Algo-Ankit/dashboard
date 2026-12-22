@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { sessionAnswer, signInBody } from "../../shared/api/session.js";
 import { ApiError, backendError, type createBackendClient } from "../backend/client.js";
+import { storefrontUrl } from "../config.js";
 
 const sessionToken = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const store = z.object({
@@ -41,14 +42,6 @@ function storeFor(stores: Tenant["store"][]): Tenant["store"] {
     throw new ApiError(409, { code: "SEVERAL_STORES", message: "Several stores", details: null });
   }
   return found;
-}
-
-function storefrontUrl(template: string | null, slug: string): string | null {
-  if (template === null) return null;
-  const url = new URL(template.replaceAll("{slug}", slug));
-  if (url.protocol !== "https:" || url.username || url.password)
-    throw new Error("Invalid storefront URL");
-  return url.href.replace(/\/$/, "");
 }
 
 function key(sessionId: string): string {
@@ -120,6 +113,7 @@ export function createSessions(
 
   return {
     tenant,
+    forget,
     answer,
     logout,
     async login(body: z.output<typeof signInBody>) {

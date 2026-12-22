@@ -4,8 +4,35 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { build } from "vite";
 import { describe, expect, it } from "vitest";
+import { loadConfig } from "./config.js";
 
 const root = path.resolve(import.meta.dirname, "../..");
+
+describe("production storefront configuration", () => {
+  const env = {
+    NODE_ENV: "production",
+    BACKEND_URL: "https://backend.example",
+    BACKEND_ORIGIN: "https://dashboard.example",
+    PUBLIC_ORIGIN: "https://dashboard.example",
+  };
+
+  it("accepts an unset storefront template and a valid HTTPS template", () => {
+    expect(loadConfig(env).storefrontUrlTemplate).toBeNull();
+    const template = "https://{slug}.example/shop";
+    expect(loadConfig({ ...env, STOREFRONT_URL_TEMPLATE: template }).storefrontUrlTemplate).toBe(
+      template,
+    );
+  });
+
+  it.each(["https://[{slug}", "http://{slug}.example", "https://{slug}:secret@shop.example"])(
+    "rejects the invalid storefront template %s at startup",
+    (template) => {
+      expect(() => loadConfig({ ...env, STOREFRONT_URL_TEMPLATE: template })).toThrow(
+        /STOREFRONT_URL_TEMPLATE/,
+      );
+    },
+  );
+});
 
 function filesUnder(directory: string): string[] {
   return readdirSync(directory, { recursive: true, withFileTypes: true })

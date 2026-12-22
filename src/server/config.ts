@@ -45,6 +45,8 @@ function address(
 export function loadConfig(env: NodeJS.ProcessEnv): ServerConfig {
   const parsed = envSchema.parse(env);
   const production = parsed.NODE_ENV === "production";
+  const storefrontUrlTemplate = parsed.STOREFRONT_URL_TEMPLATE ?? null;
+  storefrontUrl(storefrontUrlTemplate, "sample-store");
   return {
     port: parsed.PORT,
     production,
@@ -62,7 +64,16 @@ export function loadConfig(env: NodeJS.ProcessEnv): ServerConfig {
       "http://localhost:5173",
       production,
     ),
-    storefrontUrlTemplate: parsed.STOREFRONT_URL_TEMPLATE ?? null,
+    storefrontUrlTemplate,
     trustProxyHops: parsed.TRUST_PROXY_HOPS,
   };
+}
+
+export function storefrontUrl(template: string | null, slug: string): string | null {
+  if (template === null) return null;
+  const url = URL.parse(template.replaceAll("{slug}", slug));
+  if (url === null || url.protocol !== "https:" || url.username || url.password) {
+    throw new Error("STOREFRONT_URL_TEMPLATE requires an HTTPS URL without credentials");
+  }
+  return url.href.replace(/\/$/, "");
 }
