@@ -45,6 +45,16 @@ export default defineConfig(
     extends: [reactHooks.configs.flat["recommended-latest"]],
   },
   {
+    files: ["src/web/**/*.tsx", "src/web/**/*.ts"],
+    ignores: ["src/web/data/**"],
+    rules: {
+      "no-restricted-globals": [
+        "error",
+        { name: "fetch", message: "Requests live in src/web/data." },
+      ],
+    },
+  },
+  {
     files: ["public/**/*.js"],
     languageOptions: { globals: { window: "readonly", document: "readonly" } },
   },
