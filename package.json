@@ -5,7 +5,7 @@
   "description": "PersAI seller dashboard",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node scripts/dev.mjs",
     "build": "vite build && tsc -p tsconfig.server.json",
     "build:e2e": "vite build --mode e2e && tsc -p tsconfig.server.json",
     "start": "node dist/server/main.js",

@@ -4,7 +4,7 @@ export const CONTENT_SECURITY_POLICY = [
   "default-src 'none'",
   "script-src 'self'",
   "style-src 'self'",
-  "img-src 'self'",
+  "img-src 'self' https:",
   "font-src 'self'",
   "connect-src 'self'",
   "manifest-src 'self'",

@@ -54,8 +54,36 @@ describe("base path", () => {
     expect(boot.headers["cache-control"]).toBe("no-cache");
   });
 
-  it("does not guess unknown pages", async () => {
-    expect((await request(app()).get("/dashboard/orders")).status).toBe(404);
+  it("serves known app pages on refresh", async () => {
+    for (const page of [
+      "sign-in",
+      "orders",
+      "products",
+      "categories",
+      "inventory",
+      "insights",
+      "shipping",
+    ]) {
+      const response = await request(app()).get(`/dashboard/${page}`);
+      expect(response.status).toBe(200);
+      expect(response.type).toBe("text/html");
+    }
+  });
+
+  it("serves the known page when the build is inside a hidden checkout directory", async () => {
+    const hiddenRoot = path.join(webRoot, ".checkout", "web");
+    mkdirSync(hiddenRoot, { recursive: true });
+    writeFileSync(path.join(hiddenRoot, "index.html"), "<!doctype html><title>PersAI</title>");
+    const hiddenApp = createApp({ webRoot: hiddenRoot, previewEnabled: false });
+    const response = await request(hiddenApp).get("/dashboard/orders");
+    expect(response.status).toBe(200);
+    expect(response.type).toBe("text/html");
+  });
+
+  it("does not guess unknown or encoded pages", async () => {
+    for (const page of ["unknown", "%6Frders", "%2e%2e/orders", "orders%2funknown"]) {
+      expect((await request(app()).get(`/dashboard/${page}`)).status).toBe(404);
+    }
   });
 });
 
@@ -68,8 +96,11 @@ describe("security headers", () => {
     }
   });
 
-  it("allows no inline code, no other origins and no framing", () => {
-    expect(CONTENT_SECURITY_POLICY).not.toMatch(/unsafe-|\*|https?:|data:/);
+  it("allows HTTPS product photos and keeps other CSP directives restricted", () => {
+    expect(CONTENT_SECURITY_POLICY).toContain("img-src 'self' https:");
+    expect(CONTENT_SECURITY_POLICY.replace("img-src 'self' https:", "")).not.toMatch(
+      /unsafe-|\*|https?:|data:/,
+    );
     expect(CONTENT_SECURITY_POLICY).toContain("default-src 'none'");
     expect(CONTENT_SECURITY_POLICY).toContain("script-src 'self'");
     expect(CONTENT_SECURITY_POLICY).toContain("frame-ancestors 'none'");
@@ -97,16 +128,38 @@ describe("preview page", () => {
 });
 
 describe("loadConfig", () => {
+  const production = {
+    NODE_ENV: "production",
+    BACKEND_URL: "https://backend.example",
+    BACKEND_ORIGIN: "https://allowed.example",
+    PUBLIC_ORIGIN: "https://dashboard.example",
+  };
+
   it("never enables the preview in production", () => {
-    expect(loadConfig({ NODE_ENV: "production", ENABLE_PREVIEW: "1" }).previewEnabled).toBe(false);
+    expect(loadConfig({ ...production, ENABLE_PREVIEW: "1" }).previewEnabled).toBe(false);
     expect(loadConfig({ NODE_ENV: "test", ENABLE_PREVIEW: "1" }).previewEnabled).toBe(true);
     expect(loadConfig({ NODE_ENV: "test" }).previewEnabled).toBe(false);
   });
 
   it("reads the port and rejects nonsense", () => {
     expect(loadConfig({ PORT: "8080" }).port).toBe(8080);
-    expect(loadConfig({}).port).toBe(3000);
+    expect(loadConfig({}).port).toBe(4000);
     expect(() => loadConfig({ PORT: "abc" })).toThrow();
     expect(() => loadConfig({ NODE_ENV: "staging" })).toThrow();
+  });
+
+  it("requires HTTPS production addresses and validates trusted proxy hops", () => {
+    for (const key of ["BACKEND_URL", "BACKEND_ORIGIN", "PUBLIC_ORIGIN"]) {
+      expect(() => loadConfig({ ...production, [key]: undefined })).toThrow();
+      expect(() => loadConfig({ ...production, [key]: "http://example.com" })).toThrow();
+    }
+    expect(() =>
+      loadConfig({ ...production, BACKEND_URL: "https://user:pw@example.com" }),
+    ).toThrow();
+    expect(() =>
+      loadConfig({ ...production, PUBLIC_ORIGIN: "https://example.com/suffix" }),
+    ).toThrow();
+    expect(() => loadConfig({ TRUST_PROXY_HOPS: "-1" })).toThrow();
+    expect(loadConfig({ TRUST_PROXY_HOPS: "2" }).trustProxyHops).toBe(2);
   });
 });
