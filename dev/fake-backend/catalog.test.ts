@@ -295,7 +295,7 @@ describe("fake catalog", () => {
       .parse((await read("/admin/orders?payment_status=paid")).body);
     const { order_id } = z.object({ order_id: z.string() }).parse(orders.items[0]);
     const cancelled = await write("post", `/admin/orders/${order_id}/cancel`).send({
-      expected_version: 1,
+      expected_version: 0,
       reason: "customer_request",
     });
     expect(cancelled.status).toBe(200);

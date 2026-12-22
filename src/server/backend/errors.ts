@@ -66,11 +66,20 @@ const state = z.string().regex(/^[a-z_]{1,40}$/);
 const name = z.string().regex(/^[A-Za-z0-9._/-]{1,220}$/);
 const maximum = z.object({ max: count });
 const issue = z
-  .object({ path: z.string().regex(/^[A-Za-z0-9_.[\]]{1,100}$/) })
+  .object({ path: z.string().regex(/^[A-Za-z0-9_.[\]-]{1,100}$/) })
   .transform(({ path }) => ({ path, message: "Invalid value" }));
+const issues = z
+  .array(z.unknown())
+  .max(100)
+  .transform((entries) =>
+    entries.flatMap((entry) => {
+      const readable = issue.safeParse(entry);
+      return readable.success ? [readable.data] : [];
+    }),
+  );
 
 const documented: Record<string, z.ZodType<UpstreamError["details"]>> = {
-  VALIDATION_ERROR: z.object({ issues: z.array(issue).max(100) }),
+  VALIDATION_ERROR: z.object({ issues }),
   RATE_LIMITED: z.object({ retry_after_seconds: count }),
   VERSION_CONFLICT: z.object({ current_version: count }),
   INVALID_TRANSITION: z.object({

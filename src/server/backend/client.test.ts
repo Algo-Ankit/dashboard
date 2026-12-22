@@ -147,6 +147,22 @@ describe("backend client", () => {
     expect(limited.retryAfter).toBeUndefined();
   });
 
+  it("keeps the field errors it can read when another path is unreadable", async () => {
+    const invalid = await fail(400, "VALIDATION_ERROR", {
+      issues: [
+        { path: "headers.x-store-id", message: "Must be a store id" },
+        { path: "body.options.Sleeve length", message: "Too long" },
+        { path: "body.sku", message: "Taken" },
+      ],
+    });
+    expect(invalid.details).toEqual({
+      issues: [
+        { path: "headers.x-store-id", message: "Invalid value" },
+        { path: "body.sku", message: "Invalid value" },
+      ],
+    });
+  });
+
   it.each([
     [409, "SOMETHING_NEW"],
     [400, "VERSION_CONFLICT"],
