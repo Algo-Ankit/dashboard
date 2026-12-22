@@ -12,6 +12,7 @@ type Mode = "normal" | "slow" | "down" | "nonsense";
 
 interface FakeOptions {
   now?: () => number;
+  authNow?: () => number;
   origin?: string;
   delayMs?: number;
   mode?: Mode;
@@ -19,9 +20,10 @@ interface FakeOptions {
 
 export function createFakeBackend(options: FakeOptions = {}) {
   const now = options.now ?? (() => Date.parse("2026-01-02T00:00:00.000Z"));
+  const authNow = options.authNow ?? Date.now;
   const state = createState(now);
   const app = express();
-  const limit = requestLimit(now);
+  const limit = requestLimit(authNow);
   const delay = options.delayMs ?? 11_000;
   let mode = options.mode ?? "normal";
   app.disable("x-powered-by");
@@ -44,7 +46,7 @@ export function createFakeBackend(options: FakeOptions = {}) {
     next();
   });
   const register = registerRoutes(app, options.origin ?? "http://localhost:5173");
-  const auth = createAuth(state);
+  const auth = createAuth(state, authNow);
   auth.mount(register);
   mountOrders(register, auth, now);
   mountProducts(register, auth, state);

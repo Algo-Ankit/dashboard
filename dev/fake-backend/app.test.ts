@@ -1,5 +1,5 @@
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { createFakeBackend } from "./app.ts";
 
@@ -11,8 +11,7 @@ const second = "second@fake.test";
 const suspended = "suspended@fake.test";
 const clock = Date.UTC(2026, 0, 2);
 
-function fixture() {
-  const fake = createFakeBackend({ now: () => clock, delayMs: 2 });
+function fixture(fake = createFakeBackend({ now: () => clock, delayMs: 2 })) {
   const app = request(fake.app);
   const authenticate = async (email: string) => {
     const response = await app
@@ -28,6 +27,38 @@ function fixture() {
 }
 
 describe("fake backend transport and authentication", () => {
+  it("resets login and global request limits and expires sessions on the default auth clock", async () => {
+    const wall = vi.spyOn(Date, "now").mockReturnValue(clock);
+    try {
+      const { app, authenticate } = fixture(createFakeBackend());
+      const owner = await authenticate(first);
+      const badLogin = () =>
+        app
+          .post("/admin/auth/login")
+          .set("Origin", origin)
+          .send({ email: first, password: "wrong" });
+      for (let count = 0; count < 9; count += 1) expect((await badLogin()).status).toBe(401);
+      expect((await badLogin()).status).toBe(429);
+      wall.mockReturnValue(clock + 15 * 60_000);
+      expect((await badLogin()).status).toBe(401);
+
+      const probe = () => app.get("/admin/unlisted");
+      for (let count = 0; count < 599; count += 1) expect((await probe()).status).toBe(404);
+      expect((await probe()).status).toBe(429);
+      wall.mockReturnValue(clock + 16 * 60_000);
+      expect((await probe()).status).toBe(404);
+
+      const me = () => app.get("/admin/auth/me").set("Cookie", owner.cookie);
+      expect((await me()).status).toBe(200);
+      wall.mockReturnValue(clock + 12 * 60 * 60_000);
+      const expired = await me();
+      expect(expired.status).toBe(401);
+      expect(fault.parse(expired.body).error.code).toBe("ADMIN_UNAUTHENTICATED");
+    } finally {
+      wall.mockRestore();
+    }
+  });
+
   it("scopes two accounts and a suspended one and allows idempotent logout", async () => {
     const { app, authenticate } = fixture();
     const owner = await authenticate(first);

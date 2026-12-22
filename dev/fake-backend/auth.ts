@@ -37,15 +37,15 @@ function counter(now: () => number, duration: number, limit: number) {
   };
 }
 
-export function createAuth(state: State) {
-  const requestByAdmin = counter(state.now, 60_000, 600);
-  const loginByIp = counter(state.now, 900_000, 30);
-  const loginByEmail = counter(state.now, 900_000, 10);
+export function createAuth(state: State, now: () => number) {
+  const requestByAdmin = counter(now, 60_000, 600);
+  const loginByIp = counter(now, 900_000, 30);
+  const loginByEmail = counter(now, 900_000, 10);
 
   function account(req: Request) {
     const token = cookie(req);
     const session = state.sessions.get(token);
-    if (session === undefined || session.expires <= state.now()) {
+    if (session === undefined || session.expires <= now()) {
       state.sessions.delete(token);
       throw new FakeError(401, "ADMIN_UNAUTHENTICATED");
     }
@@ -76,7 +76,7 @@ export function createAuth(state: State) {
       if (user === undefined || password !== "fake-owner")
         throw new FakeError(401, "INVALID_CREDENTIALS");
       const session = state.newSession();
-      state.sessions.set(session, { user, expires: state.now() + SESSION_MS });
+      state.sessions.set(session, { user, expires: now() + SESSION_MS });
       res.cookie(cookieName, session, {
         httpOnly: true,
         sameSite: "lax",
