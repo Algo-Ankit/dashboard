@@ -11,7 +11,9 @@ export const stockAdjustment = z.union([
       .max(1_000_000)
       .refine((delta) => delta !== 0),
   }),
-  z.strictObject({ expected_version: version, on_hand: onHand, seen_on_hand: onHand }),
+  z
+    .strictObject({ expected_version: version, on_hand: onHand, seen_on_hand: onHand })
+    .refine(({ on_hand, seen_on_hand }) => on_hand !== seen_on_hand),
 ]);
 
 export const adjustedStock = editedRecord.extend({

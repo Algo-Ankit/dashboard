@@ -1,5 +1,9 @@
 import { afterEach, expect, it } from "vitest";
-import { dashboardHarness, type Harness } from "../../../dev/fake-backend/dashboard-harness.js";
+import {
+  dashboardHarness,
+  type Harness,
+  type Intercept,
+} from "../../../dev/fake-backend/dashboard-harness.js";
 import { errorEnvelope } from "../../shared/api/errors.js";
 
 let harness: Harness;
@@ -9,8 +13,8 @@ afterEach(async () => {
 
 const codeOf = (body: unknown) => errorEnvelope.parse(body).error.code;
 
-async function stock() {
-  harness = await dashboardHarness();
+async function stock(intercept?: Intercept) {
+  harness = await dashboardHarness(intercept === undefined ? {} : { intercept });
   const { owner } = harness;
   const product = owner.shop.products.values().next().value;
   const variant = product?.variants[0];
@@ -36,6 +40,29 @@ it("refuses Set to after a sale changes on-hand without changing the version", a
   });
   expect(harness.requested().filter((path) => path.endsWith("/stock"))).toEqual([]);
   expect(variant.inventory.on_hand).toBe(11);
+});
+
+it("keeps a sale that lands between the Set to check and the write", async () => {
+  const { owner, product, path } = await stock((url) => {
+    if (url.pathname.endsWith("/stock")) {
+      const sold = owner.shop.products.get(product.id)?.variants[0];
+      if (sold === undefined) throw new Error("Missing fake stock");
+      sold.inventory.on_hand -= 1;
+      sold.inventory.available -= 1;
+    }
+    return undefined;
+  });
+  expect(
+    await owner.patch(path, { expected_version: 1, on_hand: 20, seen_on_hand: 12 }),
+  ).toMatchObject({ status: 200, body: { on_hand: 19, reserved: 2, available: 17, version: 2 } });
+});
+
+it("refuses Set to with the number already seen before any backend write", async () => {
+  const { owner, path } = await stock();
+  const result = await owner.patch(path, { expected_version: 1, on_hand: 12, seen_on_hand: 12 });
+  expect(result.status).toBe(400);
+  expect(codeOf(result.body)).toBe("VALIDATION_ERROR");
+  expect(harness.requested().filter((url) => url.endsWith("/stock"))).toEqual([]);
 });
 
 it("sets observed stock, protects reserved units and lets only one versioned writer succeed", async () => {

@@ -42,14 +42,11 @@ export function stockRoute(backend: Backend, signedIn: SignedIn): Route {
       const id = recordId.parse(req.params["product_id"]);
       const variant = variantId.parse(req.params["variant_id"]);
       const input = stockAdjustment.parse(req.body);
-      const { expected_version } = input;
-      let body: { expected_version: number; on_hand?: number; delta?: number };
       if ("seen_on_hand" in input) {
         await checkOnHand(backend, scope, { id, variant }, input.seen_on_hand);
-        body = { expected_version, on_hand: input.on_hand };
-      } else {
-        body = input;
       }
+      const delta = "delta" in input ? input.delta : input.on_hand - input.seen_on_hand;
+      const body = { expected_version: input.expected_version, delta };
       const path = `/admin/products/${id}/variants/${variant}/stock`;
       const answer = await backend({ path, schema: adjustedStock, scope, method: "PATCH", body });
       res.status(answer.status).json(answer.body);
