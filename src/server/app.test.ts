@@ -70,6 +70,16 @@ describe("base path", () => {
     }
   });
 
+  it("serves the known page when the build is inside a hidden checkout directory", async () => {
+    const hiddenRoot = path.join(webRoot, ".checkout", "web");
+    mkdirSync(hiddenRoot, { recursive: true });
+    writeFileSync(path.join(hiddenRoot, "index.html"), "<!doctype html><title>PersAI</title>");
+    const hiddenApp = createApp({ webRoot: hiddenRoot, previewEnabled: false });
+    const response = await request(hiddenApp).get("/dashboard/orders");
+    expect(response.status).toBe(200);
+    expect(response.type).toBe("text/html");
+  });
+
   it("does not guess unknown or encoded pages", async () => {
     for (const page of ["unknown", "%6Frders", "%2e%2e/orders", "orders%2funknown"]) {
       expect((await request(app()).get(`/dashboard/${page}`)).status).toBe(404);

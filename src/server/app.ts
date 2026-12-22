@@ -46,7 +46,7 @@ export function createApp(options: AppOptions): Express {
 
   const sendIndex = (_req: unknown, res: Response): void => {
     res.setHeader("Cache-Control", "no-cache");
-    res.sendFile(path.join(webRoot, "index.html"));
+    res.sendFile("index.html", { root: path.resolve(webRoot) });
   };
 
   app.get([BASE_PATH, ...APP_PAGES.map((page) => `${BASE_PATH}/${page}`)], sendIndex);
