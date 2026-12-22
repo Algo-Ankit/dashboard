@@ -119,7 +119,7 @@ function stdout(line: string): void {
   process.stdout.write(`${line}\n`);
 }
 
-function routeTable(config: ServerConfig, dependencies: Dependencies): Route[] {
+function dashboard(config: ServerConfig, dependencies: Dependencies) {
   const { now = Date.now, fetcher = fetch } = dependencies;
   const backend = createBackendClient(config, fetcher);
   const orders = createOrderReader(backend);
@@ -133,7 +133,7 @@ function routeTable(config: ServerConfig, dependencies: Dependencies): Route[] {
     path: "/",
   } as const;
   const token = (req: Request) => browserToken(req.get("Cookie"), cookie);
-  return [
+  const routes: Route[] = [
     {
       method: "post",
       path: "/session",
@@ -170,15 +170,24 @@ function routeTable(config: ServerConfig, dependencies: Dependencies): Route[] {
       },
     },
   ];
+  return { routes, token, forget: sessions.forget };
 }
 
 export function createDashboardRoutes(config: ServerConfig, dependencies: Dependencies): Router {
   const router = express.Router({ caseSensitive: true, strict: true });
   router.use(audit(dependencies.log ?? stdout));
-  mount(router, routeTable(config, dependencies), config.publicOrigin);
+  const { routes, token, forget } = dashboard(config, dependencies);
+  mount(router, routes, config.publicOrigin);
   router.use((_req, _res, next) => {
     next(missing());
   });
-  router.use(writeError);
+  const invalidateSession: express.ErrorRequestHandler = (error: unknown, req, res, next) => {
+    const sessionId = token(req);
+    if (sessionId !== undefined && error instanceof ApiError && error.code === "SESSION_ENDED") {
+      forget(sessionId);
+    }
+    writeError(error, req, res, next);
+  };
+  router.use(invalidateSession);
   return router;
 }

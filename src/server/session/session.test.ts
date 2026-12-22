@@ -47,6 +47,21 @@ function fixture() {
 }
 
 describe("dashboard session routes", () => {
+  it("rechecks the cached session after an authenticated orders request reports it ended", async () => {
+    const { app, fetcher } = fixture();
+    const cookie = `dashboard=${token}`;
+    const session = () => app.get(`${root}/session`).set("Cookie", cookie);
+    expect((await session()).status).toBe(200);
+    fetcher.mockImplementation(() => Promise.resolve(fault("ADMIN_UNAUTHENTICATED", 401)));
+    const orders = await app.get(`${root}/orders/summary`).set("Cookie", cookie);
+    expect(orders.status).toBe(401);
+    expect(errorEnvelope.parse(orders.body).error.code).toBe("SESSION_ENDED");
+    const ended = await session();
+    expect(ended.status).toBe(401);
+    expect(errorEnvelope.parse(ended.body).error.code).toBe("SESSION_ENDED");
+    expect(fetcher.mock.calls.at(-1)?.[0]).toEqual(new URL("http://localhost:4100/admin/auth/me"));
+  });
+
   it("sets a host-only dashboard cookie and caches the account for 60 seconds per cookie", async () => {
     const { app, fetcher, now } = fixture();
     const loggedIn = await app.post(`${root}/session`).set("Origin", publicOrigin).send(signIn);
