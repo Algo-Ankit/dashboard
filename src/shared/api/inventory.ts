@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { editedRecord, variantId, version } from "./catalog.js";
+import { editedRecord, recordId, variantId, version } from "./catalog.js";
 
 const onHand = z.int().min(0).max(1_000_000);
 export const stockAdjustment = z.union([
@@ -21,4 +21,25 @@ export const adjustedStock = editedRecord.extend({
   available: z.int(),
   track_inventory: z.boolean(),
   allow_backorder: z.boolean(),
+});
+
+export const inventoryAnswer = z.object({
+  items: z.array(
+    z.object({
+      product_id: recordId,
+      product_title: z.string(),
+      variant_id: variantId,
+      variant_title: z.string(),
+      sku: z.string().nullable(),
+      image_url: z.url().nullable(),
+      track_inventory: z.boolean(),
+      on_hand: z.int().nonnegative(),
+      reserved: z.int().nonnegative(),
+      available: z.int(),
+      version,
+      units_7d: z.int().nonnegative().nullable(),
+      sold_not_packed: z.int().nonnegative().nullable(),
+    }),
+  ),
+  server_time: z.iso.datetime(),
 });

@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   dashboardHarness,
   HOUR,
+  NOW,
   type Harness,
 } from "../../../dev/fake-backend/dashboard-harness.js";
 import type { Product } from "../../../dev/fake-backend/catalog-data.js";
@@ -124,4 +125,98 @@ it("counts drafts and non-archived products and rejects a catalogue above 2,000 
   const over = await owner.get("/products/summary");
   expect(over.status).toBe(502);
   expect(errorEnvelope.parse(over.body).error.code).toBe("BACKEND_ERROR");
+  expect((await owner.get("/inventory")).status).toBe(502);
+});
+
+it("sorts inventory by runout, then no sales, then untracked and counts old unshipped units", async () => {
+  const { owner, product } = await catalog();
+  const base = product.variants[0];
+  if (base === undefined) throw new Error("Missing fake variant");
+  product.variants.push(
+    {
+      ...base,
+      variant_id: "quick",
+      title: "Quick",
+      inventory: { ...base.inventory, on_hand: 3, available: 1 },
+    },
+    { ...base, variant_id: "no-sales", inventory: { ...base.inventory } },
+    { ...base, variant_id: "untracked", inventory: { ...base.inventory, track_inventory: false } },
+  );
+  addProducts(product, 1, "archived");
+  harness.addOrder(10 * 24 * HOUR);
+  harness.addOrder(HOUR, (order) => {
+    order.fulfillment_status = "shipped";
+  });
+  harness.addOrder(HOUR / 10, (order) => {
+    const line = order.lines[0];
+    if (line === undefined) throw new Error("Missing fake line");
+    line.variant_id = "quick";
+    line.quantity = 2;
+  });
+  harness.addOrder(HOUR, (order) => {
+    order.fulfillment_status = "cancelled";
+  });
+  expect(await owner.get("/inventory")).toMatchObject({
+    status: 200,
+    body: {
+      server_time: new Date(NOW).toISOString(),
+      items: [
+        {
+          product_id: product.id,
+          variant_id: "quick",
+          units_7d: 2,
+          sold_not_packed: 2,
+          available: 1,
+        },
+        {
+          product_id: product.id,
+          variant_id: "natural",
+          units_7d: 1,
+          sold_not_packed: 1,
+          available: 10,
+        },
+        { product_id: product.id, variant_id: "no-sales", units_7d: 0, sold_not_packed: 0 },
+        {
+          product_id: product.id,
+          variant_id: "untracked",
+          units_7d: 0,
+          sold_not_packed: 0,
+          track_inventory: false,
+        },
+      ],
+    },
+  });
+});
+
+it("warms a cold inventory at the 300-detail limit and returns every row on retry", async () => {
+  const { owner, product } = await catalog();
+  addProducts(product, 300, "draft");
+  const cold = await owner.get("/inventory");
+  expect(cold.status).toBe(502);
+  expect(errorEnvelope.parse(cold.body).error.code).toBe("BACKEND_ERROR");
+  const reads = () =>
+    harness.requested().filter((path) => /\/admin\/products\/[^/]+$/.test(path)).length;
+  expect(reads()).toBe(300);
+  const warmed = await owner.get("/inventory");
+  expect(warmed.status).toBe(200);
+  expect(z.object({ items: z.array(z.unknown()) }).parse(warmed.body).items).toHaveLength(301);
+  expect(reads()).toBe(301);
+});
+it("returns null sales counts until all required order lines have been read", async () => {
+  const { owner } = await catalog();
+  for (let index = 0; index < 300; index += 1) harness.addOrder(HOUR);
+  const cold = await owner.get("/inventory");
+  expect(cold).toMatchObject({
+    status: 200,
+    body: { items: [{ units_7d: null, sold_not_packed: null }] },
+  });
+  const reads = () =>
+    harness.requested().filter((path) => /\/admin\/orders\/[^/]+$/.test(path)).length;
+  expect(reads()).toBe(299);
+  const warmed = await owner.get("/inventory");
+  expect(warmed).toMatchObject({
+    status: 200,
+    body: { items: [{ units_7d: 300, sold_not_packed: 300 }] },
+  });
+  expect(reads()).toBe(300);
 });

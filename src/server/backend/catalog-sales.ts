@@ -39,6 +39,18 @@ export function recentOrderIds(sources: SalesSources, scope: Scope, now: number)
   );
 }
 
+export function pendingOrderIds(sources: SalesSources, scope: Scope) {
+  return orderIds(
+    sources.reader,
+    scope,
+    { payment_status: "paid", fulfillment_status: "unfulfilled" },
+    (row) =>
+      row.payment_status === "paid" &&
+      row.fulfillment_status === "unfulfilled" &&
+      row.status !== "cancelled",
+  );
+}
+
 export function salesLines(
   sources: SalesSources,
   scope: Scope,
