@@ -101,7 +101,8 @@ export function OrderActions({ identity, order, receivedAt }: Props) {
   const held = useHeld(order, receivedAt);
   const busy = state === "checking" || state === "unchecked";
   const stale = isStale(step, order);
-  const message = notice ?? (stale && state === "idle" ? CHANGED : null);
+  const current = notice?.version === order.version ? notice.text : null;
+  const message = current ?? (stale && state === "idle" ? CHANGED : null);
 
   const confirm = async (pending: Pending) => {
     if (await send(pending.write)) setStep({ kind: "choose" });

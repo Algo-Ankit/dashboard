@@ -278,6 +278,53 @@ test("a suspended store can still send a paid order", async ({ page, app }) => {
   await expect(panel(page)).toContainText("Delivered");
 });
 
+test("closing and reopening keeps the check, so nothing can be sent twice", async ({
+  page,
+  app,
+}) => {
+  const order = only(app);
+  await open(page, order);
+  await fillElsewhere(page);
+  await page.route("**/ship", (route) => route.abort());
+  const address = `**/api/dashboard/orders/${order.order_id}`;
+  await page.route(address, (route) => route.abort());
+  await button(page, "Confirm").click();
+  await expect(panel(page)).toContainText("We could not check the order");
+  await detail(page).getByRole("button", { name: "Close" }).click();
+  await page.getByRole("link", { name: "#3001", exact: true }).click();
+  await expect(panel(page)).toContainText("We could not check the order");
+  await expect(button(page, "I delivered it myself")).toHaveCount(0);
+});
+
+test("drops an old notice when the order changes afterwards", async ({ page, app }) => {
+  const order = only(app);
+  await page.clock.install();
+  await open(page, order);
+  await page.route("**/ship", (route) => route.abort());
+  await fillElsewhere(page);
+  await button(page, "Confirm").click();
+  await expect(panel(page)).toContainText("Nothing changed");
+  order.fulfillment_status = "shipped";
+  order.tracking = { courier_partner: "DTDC", awb_number: "D1", tracking_url: null };
+  order.version += 1;
+  app.advance(61_000);
+  await page.clock.runFor(61_000);
+  await expect(button(page, "Mark delivered")).toBeVisible();
+  await expect(panel(page)).not.toContainText("Nothing changed");
+});
+
+test("gives up on a request that never answers and checks the order", async ({ page, app }) => {
+  const order = only(app);
+  await page.clock.install();
+  await open(page, order);
+  await page.route("**/ship", () => undefined);
+  await fillElsewhere(page);
+  await button(page, "Confirm").click();
+  await expect(panel(page)).toContainText("Saving");
+  await page.clock.runFor(31_000);
+  await expect(panel(page)).toContainText("We checked the order. Nothing changed.");
+});
+
 for (const viewport of viewports) {
   for (const scheme of schemes) {
     test.describe(`ship panel at ${viewport.name}px, ${scheme}`, () => {
