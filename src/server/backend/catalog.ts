@@ -35,8 +35,8 @@ async function readDetails<Snapshot extends { items: ProductRow[] }>(
   load: (scope: Scope, id: string) => Promise<number>,
 ) {
   let remaining = MAX_NEW_DETAILS;
+  let snapshot = await readSnapshot(0);
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const snapshot = await readSnapshot(attempt);
     const rows = new Map(snapshot.items.map((row) => [row.id, row]));
     const metadata = { stale: false };
     const detail = await loadDetails(
@@ -58,8 +58,9 @@ async function readDetails<Snapshot extends { items: ProductRow[] }>(
       const items = snapshot.items.map((product) => enrich(product, detail.get(product.id)));
       return { snapshot, items, remaining };
     }
+    if (attempt === 0) snapshot = await readSnapshot(1);
   }
-  throw backendError();
+  return { snapshot, items: null, remaining };
 }
 
 export function createCatalogReader(

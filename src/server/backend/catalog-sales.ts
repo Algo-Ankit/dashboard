@@ -14,6 +14,15 @@ export interface SalesSources {
   now: () => number;
 }
 
+export function saleWithin(from: string, to: string, now: number) {
+  const start = Date.parse(from);
+  const end = Date.parse(to);
+  return (order: Order) => {
+    const at = Date.parse(order.created_at);
+    return sale(order) && at >= start && at < end && at <= now;
+  };
+}
+
 async function orderIds(
   reader: OrderReader,
   scope: Scope,
@@ -31,7 +40,12 @@ async function orderIds(
 
 export function recentOrderIds(sources: SalesSources, scope: Scope, now: number) {
   const { from, to } = istDayRange(now, { days: 7 });
-  return orderIds(sources.reader, scope, { created_from: from, created_to: to }, sale);
+  return orderIds(
+    sources.reader,
+    scope,
+    { created_from: from, created_to: to },
+    saleWithin(from, to, now),
+  );
 }
 
 export function pendingOrderIds(sources: SalesSources, scope: Scope) {

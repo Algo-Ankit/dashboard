@@ -1,14 +1,9 @@
 import { istDayRange } from "../../shared/clock.js";
 import type { CatalogReader } from "../backend/catalog.js";
+import { saleWithin } from "../backend/catalog-sales.js";
 import { ListLimitError } from "../backend/client.js";
 import { MAX_NEW_DETAILS } from "../backend/details.js";
-import {
-  type ListedOrder,
-  type OrderReader,
-  sale,
-  type Scope,
-  uniqueOrders,
-} from "../backend/orders.js";
+import { type ListedOrder, type OrderReader, type Scope, uniqueOrders } from "../backend/orders.js";
 
 export const DAY = 86_400_000;
 
@@ -30,12 +25,7 @@ export function datedOrders(
   const { from, to } = istDayRange(now, window);
   return completeList(async () => {
     const orders = await reader.orders(scope, { created_from: from, created_to: to });
-    const start = Date.parse(from);
-    const end = Date.parse(to);
-    return uniqueOrders(orders).filter((order) => {
-      const at = Date.parse(order.created_at);
-      return sale(order) && at >= start && at < end && at <= now;
-    });
+    return uniqueOrders(orders).filter(saleWithin(from, to, now));
   });
 }
 

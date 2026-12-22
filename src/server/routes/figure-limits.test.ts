@@ -67,6 +67,92 @@ it("warms 1,000 orders without exceeding the backend limit at the one-minute ret
   expect(peak).toBeLessThanOrEqual(8);
 }, 20_000);
 
+it("shares one minute of backend attempts between Home and Insights", async () => {
+  let now = NOW;
+  let retry: string | undefined;
+  let retried = false;
+  harness = await dashboardHarness({
+    now: () => now,
+    intercept(url) {
+      if (url.pathname !== retry) return undefined;
+      retry = undefined;
+      retried = true;
+      return Promise.reject(new Error("Temporary connection failure"));
+    },
+  });
+  const other = await harness.signIn("second@fake.test");
+  harness.reset();
+  for (let index = 0; index < 1_000; index += 1) {
+    const order = harness.addOrder(HOUR + index * MINUTE, (row) => {
+      row.fulfillment_status = "delivered";
+    });
+    if (index === 0) retry = `/admin/orders/${order.order_id}`;
+  }
+  const { owner } = harness;
+  const before = harness.requested().length;
+  const home = await owner.get("/home");
+  expect(home.status).toBe(200);
+  expect(homeAnswer.parse(home.body).best_sellers).toBeNull();
+  const insight = await owner.get("/insights?range=7d");
+  expect(insight.status).toBe(200);
+  expect(insightsAnswer.parse(insight.body)).toMatchObject({
+    orders: 1_000,
+    sales_paise: 54_900_000,
+    cities: null,
+    products: null,
+  });
+  const attempted = harness.requested().slice(before);
+  expect(retried).toBe(true);
+  expect(attempted.filter((path) => path === "/admin/orders")).not.toHaveLength(0);
+  expect(attempted).toHaveLength(550);
+  const otherInsight = await other.get("/insights?range=7d");
+  expect(otherInsight.status).toBe(200);
+  expect(insightsAnswer.parse(otherInsight.body).orders).not.toBeNull();
+  now += MINUTE;
+  expect((await owner.get("/insights?range=7d")).status).toBe(200);
+  now += MINUTE;
+  const warmed = await owner.get("/insights?range=7d");
+  expect(warmed.status).toBe(200);
+  expect(insightsAnswer.parse(warmed.body).products?.[0]?.units).toBe(1_000);
+}, 20_000);
+
+it("returns independent sales after two stale catalogue snapshots and completes on retry", async () => {
+  let changes = 0;
+  const update = { product: undefined as ReturnType<Harness["owner"]["shop"]["products"]["get"]> };
+  harness = await dashboardHarness({
+    intercept(url) {
+      const product = update.product;
+      if (product === undefined) return undefined;
+      if (url.pathname === "/admin/products" && changes === 1) product.version += 1;
+      if (url.pathname === `/admin/products/${product.id}` && changes < 2) {
+        changes += 1;
+        product.version += 1;
+      }
+      return undefined;
+    },
+  });
+  harness.reset();
+  update.product = [...harness.owner.shop.products.values()][0];
+  for (let index = 0; index < 299; index += 1) harness.addOrder(HOUR + index);
+  const before = harness.requested().length;
+  const cold = await harness.owner.get("/insights?range=7d");
+  expect(cold.status).toBe(200);
+  expect(insightsAnswer.parse(cold.body)).toMatchObject({
+    orders: 299,
+    sales_paise: 16_415_100,
+    cities: null,
+    products: null,
+  });
+  const paths = harness.requested().slice(before);
+  expect(paths.filter((path) => path.startsWith("/admin/products/"))).toHaveLength(2);
+  expect(paths.filter((path) => path.startsWith("/admin/orders/"))).toHaveLength(298);
+  const warmed = await harness.owner.get("/insights?range=7d");
+  expect(warmed.status).toBe(200);
+  const complete = insightsAnswer.parse(warmed.body);
+  expect(complete.products?.[0]?.units).toBe(299);
+  expect(complete.cities).toMatchObject([{ orders: 299 }]);
+}, 20_000);
+
 it.each([2_000, 2_001])(
   "keeps independent Home figures and applies the cap to a seven-day list of %i sales",
   async (count) => {

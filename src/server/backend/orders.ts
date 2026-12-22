@@ -6,6 +6,7 @@ type Backend = ReturnType<typeof createBackendClient>;
 export interface Scope {
   sessionId: string;
   storeId: string;
+  claimFigureRead?: () => void;
 }
 
 const nullableString = z.string().nullable();

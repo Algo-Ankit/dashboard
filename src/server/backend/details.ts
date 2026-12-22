@@ -1,3 +1,5 @@
+import { FigureReadLimitError } from "./client.js";
+
 export const MAX_NEW_DETAILS = 300;
 const MAX_AT_ONCE = 8;
 
@@ -25,6 +27,7 @@ export async function loadDetails<Data>(
         await read(key);
       } catch (error) {
         failed = true;
+        if (error instanceof FigureReadLimitError) return;
         throw error;
       }
       found.set(key, known(key));

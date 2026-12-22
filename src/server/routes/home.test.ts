@@ -47,6 +47,24 @@ it("uses the same packing counts and inventory rows when a pending order is repe
   expect(body.running_out?.[0]).toMatchObject({ units_7d: 1, sold_not_packed: 1 });
 });
 
+it("counts the same seven-day units in Home and Inventory when an order is ahead of now", async () => {
+  harness = await dashboardHarness();
+  harness.reset();
+  const product = [...harness.owner.shop.products.values()][0];
+  const stock = product?.variants[0]?.inventory;
+  if (stock === undefined) throw new Error("Missing fake inventory");
+  stock.available = 0;
+  for (const age of [0, -1]) {
+    harness.addOrder(age, (order) => {
+      order.fulfillment_status = "delivered";
+    });
+  }
+  const home = homeAnswer.parse((await harness.owner.get("/home")).body);
+  const inventory = inventoryAnswer.parse((await harness.owner.get("/inventory")).body);
+  expect(home.running_out?.[0]?.units_7d).toBe(1);
+  expect(inventory.items).toEqual(home.running_out);
+});
+
 it("retains order snapshots in best sellers with stable ties when products leave the list", async () => {
   harness = await dashboardHarness();
   harness.reset();
