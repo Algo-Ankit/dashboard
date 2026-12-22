@@ -23,7 +23,7 @@ async function start(intercept?: Intercept) {
 
 const writes = () => harness.fetcher.mock.calls.filter(([, init]) => init?.method !== "GET");
 const code = (response: { body: unknown }) => errorEnvelope.parse(response.body).error.code;
-const version = { expected_version: 1 };
+const version = { expected_version: 0 };
 const shipment = { ...version, courier_partner: "Delhivery", awb_number: "AWB1" };
 const cancellation = { ...version, reason: "out_of_stock", restock: true };
 
@@ -132,7 +132,7 @@ describe("shipping", () => {
     const answers = await Promise.all([owner.post(path, shipment), owner.post(path, shipment)]);
     expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409]);
     expect(order.status_history).toHaveLength(1);
-    expect(order.version).toBe(2);
+    expect(order.version).toBe(1);
     const done = answers.find((answer) => answer.status === 200);
     const body = orderDetailAnswer.parse(done?.body);
     expect(body.tracking).toEqual({
@@ -159,7 +159,7 @@ describe("shipping", () => {
     const path = `/orders/${order.order_id}`;
     await owner.post(`${path}/ship`, { ...shipment, tracking_url: "https://track.example/1" });
     const changed = await owner.patch(`${path}/tracking`, {
-      expected_version: 2,
+      expected_version: 1,
       awb_number: "AWB2",
       tracking_url: null,
     });
@@ -168,9 +168,9 @@ describe("shipping", () => {
       awb_number: "AWB2",
       tracking_url: null,
     });
-    const delivered = await owner.post(`${path}/deliver`, { expected_version: 3 });
+    const delivered = await owner.post(`${path}/deliver`, { expected_version: 2 });
     expect(orderDetailAnswer.parse(delivered.body).fulfillment_status).toBe("delivered");
-    const again = await owner.post(`${path}/deliver`, { expected_version: 4 });
+    const again = await owner.post(`${path}/deliver`, { expected_version: 3 });
     expect(code(again)).toBe("INVALID_TRANSITION");
   });
 
@@ -225,11 +225,11 @@ describe("cancel and refund", () => {
     expect(tab.body).toMatchObject({ items: [{ kind: "order", order_id: order.order_id }] });
     expect((tab.body as { items: unknown[] }).items).toHaveLength(1);
     const refunded = await owner.post(`${path}/refunded`, {
-      expected_version: 2,
+      expected_version: 1,
       razorpay_refund_id: "rfnd_abc",
     });
     expect(orderDetailAnswer.parse(refunded.body).payment_status).toBe("refunded");
-    const again = await owner.post(`${path}/refunded`, { expected_version: 3 });
+    const again = await owner.post(`${path}/refunded`, { expected_version: 2 });
     expect(code(again)).toBe("INVALID_TRANSITION");
     expect(order.refunds).toHaveLength(1);
   });

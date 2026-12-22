@@ -110,7 +110,7 @@ export const orderDetailFields = z.object({
     captured_at: instant,
     mode: text,
   }),
-  version: z.int().positive(),
+  version: count,
   tracking: tracking.nullable(),
   shipped_at: instant.nullable(),
   delivered_at: instant.nullable(),
@@ -153,7 +153,7 @@ export const orderDetailAnswer = orderDetailFields.extend({
   server_time: instant,
 });
 
-const expected = { expected_version: z.int().min(1) };
+const expected = { expected_version: count };
 const courier = z.string().trim().min(1).max(100);
 const awb = z.string().trim().min(1).max(64);
 const trackingUrl = z.url({ protocol: /^https$/ }).max(500);

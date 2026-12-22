@@ -3,7 +3,7 @@ import { FakeError, fromMap } from "./http.ts";
 import { createRefund, type CancelReason, type Order, type RefundItem } from "./orders-data.ts";
 import type { Shop } from "./state.ts";
 
-const expected = { expected_version: z.int().min(1) };
+const expected = { expected_version: z.int().min(0) };
 const courier = z.string().trim().min(1).max(100);
 const awb = z.string().trim().min(1).max(64);
 const https = z.url({ protocol: /^https$/ }).max(500);
