@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState, type ChangeEvent, type SyntheticEvent } from "react";
+import { countBadge } from "../../../shared/count.js";
 import { ordersHeading, searchProblem } from "../../../shared/order-text.js";
 import { Card, cx } from "../../components/index.js";
 import { useOrdersSummary, type OrderTab } from "../../data/orders.js";
@@ -58,6 +59,7 @@ interface Props {
 
 export function OrdersHeader({ identity, tab, onSearch }: Props) {
   const summary = useOrdersSummary(identity, true).data;
+  const refunds = countBadge(summary?.refunds ?? 0);
   return (
     <Card
       as="header"
@@ -90,6 +92,9 @@ export function OrdersHeader({ identity, tab, onSearch }: Props) {
             )}
           >
             {item.label}
+            {item.tab === "refunds" && refunds ? (
+              <span className="ml-gutter-xs tabular-nums">{refunds}</span>
+            ) : null}
           </Link>
         ))}
       </nav>

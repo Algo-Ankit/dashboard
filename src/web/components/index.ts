@@ -1,5 +1,6 @@
 export { Button } from "./Button.js";
 export { Card } from "./Card.js";
+export { CopyButton } from "./CopyButton.js";
 export { Dialog, useDialog } from "./Dialog.js";
 export { EmptyState } from "./EmptyState.js";
 export { ErrorState } from "./ErrorState.js";

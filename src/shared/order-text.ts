@@ -91,3 +91,15 @@ export function searchProblem(text: string): string | null {
   const digits = text.replace(/[\s#-]/g, "").replace(/^(?:\+91|0)/, "");
   return /^\d{0,12}$/.test(digits) ? null : "Search by order number or full phone number.";
 }
+
+export function restockText(line: Item & { restocked_quantity: number }, restock: boolean): string {
+  const name = `${line.title} ${line.variant_title}`.trim();
+  if (!restock) return `${name}: not put back in stock`;
+  const back = line.restocked_quantity;
+  const lost = line.quantity - back;
+  const parts = [
+    back > 0 ? `${String(back)} put back in stock` : "",
+    lost > 0 ? `${String(lost)} could not be put back, correct it in Inventory` : "",
+  ];
+  return `${name}: ${parts.filter(Boolean).join(", ")}`;
+}

@@ -4,6 +4,7 @@ import { rowKey, useOrderSearch, type OrderTab, type SearchItem } from "../../da
 import { useServerNow } from "../../useServerNow.js";
 import { OrderCard, OrderTable } from "./OrderRows.js";
 import { PaymentCard } from "./PaymentRows.js";
+import { RefundOrderCard } from "./RefundOrderCard.js";
 
 const emptyTabs: Record<OrderTab, string> = {
   to_pack: "Nothing to pack",
@@ -38,15 +39,17 @@ function Rows({ items, tab, serverTime, receivedAt }: RowsProps) {
   if (wide && tab !== "refunds") return <OrderTable rows={orders} tab={tab} now={now} />;
   return (
     <ul className="divide-y divide-outline-subtle">
-      {items.map((item) =>
-        "order_id" in item ? (
-          <OrderCard key={rowKey(item)} order={item} tab={tab} now={now} />
-        ) : (
-          <PaymentCard key={rowKey(item)} payment={item} />
-        ),
-      )}
+      {items.map((item) => (
+        <Row key={rowKey(item)} item={item} tab={tab} now={now} />
+      ))}
     </ul>
   );
+}
+
+function Row({ item, tab, now }: { item: SearchItem; tab: OrderTab; now: number }) {
+  if (!("order_id" in item)) return <PaymentCard payment={item} />;
+  if (tab === "refunds") return <RefundOrderCard order={item} now={now} />;
+  return <OrderCard order={item} tab={tab} now={now} />;
 }
 
 function Results({ identity, tab, query }: { identity: string; tab: OrderTab; query: string }) {

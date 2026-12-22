@@ -1,57 +1,20 @@
 import { useState } from "react";
 import { waitingText } from "../../../shared/order-text.js";
-import { Button, Card } from "../../components/index.js";
+import { Card } from "../../components/index.js";
 import type { OrderDetail } from "../../data/orders.js";
 import { useServerNow } from "../../useServerNow.js";
+import { CancelForm } from "./CancelForm.js";
+import { Checking } from "./Checking.js";
+import { Choices } from "./Choices.js";
 import { ConfirmStep } from "./ConfirmStep.js";
-import { SendChoices } from "./SendChoices.js";
-import { ShippedChoices } from "./ShippedChoices.js";
 import { stepVersion, type Pending, type Step } from "./steps.js";
+import { RefundForm } from "./RefundForm.js";
 import { TrackingForm } from "./TrackingForm.js";
-import { useOrderWrite, type WriteState } from "./useOrderWrite.js";
+import { useOrderWrite } from "./useOrderWrite.js";
 
 function useHeld(order: OrderDetail, receivedAt: number): string | null {
   const waiting = waitingText(order, useServerNow(order.server_time, receivedAt));
   return waiting?.held ? waiting.text : null;
-}
-
-function Checking({ state, onCheck }: { state: WriteState; onCheck: () => void }) {
-  return (
-    <>
-      <p role="status" className="text-body-md">
-        {state === "checking"
-          ? "Checking what happened to the order"
-          : "We could not check the order. Check your connection, then check again."}
-      </p>
-      {state === "unchecked" ? (
-        <div>
-          <Button onClick={onCheck}>Check again</Button>
-        </div>
-      ) : null}
-    </>
-  );
-}
-
-interface ChoicesProps {
-  order: OrderDetail;
-  held: string | null;
-  onStep: (step: Step) => void;
-}
-
-function Choices({ order, held, onStep }: ChoicesProps) {
-  if (order.fulfillment_status === "unfulfilled") {
-    return <SendChoices order={order} held={held} onStep={onStep} />;
-  }
-  if (order.fulfillment_status === "shipped") {
-    return <ShippedChoices order={order} onStep={onStep} />;
-  }
-  return (
-    <p className="text-body-md">
-      {order.fulfillment_status === "delivered"
-        ? "Delivered. There is nothing left to send."
-        : "Cancelled. There is nothing to send."}
-    </p>
-  );
 }
 
 interface BodyProps {
@@ -68,6 +31,10 @@ function Body({ order, step, held, sending, onStep, onConfirm }: BodyProps) {
   if (step.kind === "form") {
     return <TrackingForm order={order} version={step.version} onStep={onStep} />;
   }
+  if (step.kind === "cancel") {
+    return <CancelForm order={order} version={step.version} onStep={onStep} />;
+  }
+  if (step.kind === "refund") return <RefundForm version={step.version} onStep={onStep} />;
   return (
     <ConfirmStep
       pending={step.pending}
@@ -117,7 +84,7 @@ export function OrderActions({ identity, order, receivedAt }: Props) {
         </p>
       ) : null}
       {busy ? (
-        <Checking state={state} onCheck={() => void check()} />
+        <Checking state={state} what="order" onCheck={() => void check()} />
       ) : (
         <Body
           order={order}

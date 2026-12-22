@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { formatIstDateTime } from "../../../shared/clock.js";
 import { formatPaise } from "../../../shared/money.js";
 import { fulfillmentLabel, itemsText } from "../../../shared/order-text.js";
@@ -85,7 +86,14 @@ export function OrderTable({ rows, tab, now }: Props) {
   );
 }
 
-export function OrderCard({ order, tab, now }: { order: OrderRow; tab: OrderTab; now: number }) {
+interface CardProps {
+  order: OrderRow;
+  tab: OrderTab;
+  now: number;
+  children?: ReactNode;
+}
+
+export function OrderCard({ order, tab, now, children }: CardProps) {
   const { name, city, items } = texts(order);
   return (
     <li className="flex items-start gap-gutter-md p-gutter-lg">
@@ -108,6 +116,7 @@ export function OrderCard({ order, tab, now }: { order: OrderRow; tab: OrderTab;
           <span className="text-muted">{formatIstDateTime(order.created_at)}</span>
           <Waiting order={order} now={now} />
         </div>
+        {children}
       </div>
     </li>
   );

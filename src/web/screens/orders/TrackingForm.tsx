@@ -1,14 +1,10 @@
 import { useState, type SyntheticEvent } from "react";
 import { Button } from "../../components/index.js";
 import type { OrderDetail } from "../../data/orders.js";
+import { textOf } from "./formText.js";
 import type { Step } from "./steps.js";
 import { TrackingFields } from "./TrackingFields.js";
 import { trackingWrite } from "./trackingWrite.js";
-
-function textOf(form: FormData, name: string): string {
-  const value = form.get(name);
-  return typeof value === "string" ? value : "";
-}
 
 interface Props {
   order: OrderDetail;
