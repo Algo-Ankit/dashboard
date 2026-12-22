@@ -10,6 +10,17 @@ export const variantId = z
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 export const version = z.int().min(0).max(1_000_000_000);
 const productStatus = z.enum(["draft", "active", "archived"]);
+export const productListQuery = z.strictObject({
+  status: productStatus.optional(),
+  q: z
+    .string()
+    .max(200)
+    .transform((raw) => raw.normalize("NFC").trim())
+    .pipe(z.string().min(1).max(100))
+    .optional(),
+  category_id: recordId.optional(),
+  cursor: z.string().min(1).max(512).optional(),
+});
 const title = z.string().trim().min(1).max(200);
 const optionName = z
   .string()
@@ -145,4 +156,28 @@ export const productDetail = z.object({
   ),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
+});
+
+const listVariant = detailVariant
+  .pick({ variant_id: true, sku: true, price_paise: true, is_active: true })
+  .extend(
+    detailVariant.shape.inventory.pick({ on_hand: true, reserved: true, available: true }).shape,
+  );
+const productRow = productDetail
+  .pick({ id: true, title: true, slug: true, status: true, version: true })
+  .extend({ variants: z.array(listVariant).max(100) });
+export const productPage = z.object({
+  items: z.array(productRow).max(50),
+  next_cursor: z.string().min(1).nullable(),
+});
+
+export const productListAnswer = productPage.extend({
+  items: z.array(
+    productRow.extend({
+      image_url: z.url().nullable(),
+      category_ids: z.array(recordId),
+      units_7d: z.int().nonnegative().nullable(),
+      variants: z.array(listVariant.extend({ title: z.string(), track_inventory: z.boolean() })),
+    }),
+  ),
 });

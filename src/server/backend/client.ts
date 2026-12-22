@@ -5,6 +5,12 @@ import { ApiError, backendError, translateError } from "./errors.js";
 
 export { ApiError, backendError };
 
+export class ListLimitError extends ApiError {
+  constructor() {
+    super(502, { code: "BACKEND_ERROR", message: "Backend request failed", details: null });
+  }
+}
+
 interface BackendAddress {
   backendUrl: string;
   backendOrigin: string;
@@ -109,5 +115,5 @@ export async function readList<Item>(
     if (seen.has(cursor)) throw backendError();
     seen.add(cursor);
   }
-  throw backendError();
+  throw new ListLimitError();
 }

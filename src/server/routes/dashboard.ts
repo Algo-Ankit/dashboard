@@ -2,17 +2,15 @@ import express, { type Request, type RequestHandler, type Response, type Router 
 import { z } from "zod";
 import { signInBody } from "../../shared/api/session.js";
 import { ApiError, createBackendClient } from "../backend/client.js";
-import { productRoutes } from "./product-routes.js";
 import { createDetailMemory } from "../backend/detail-memory.js";
 import { createOrderReader } from "../backend/orders.js";
 import type { ServerConfig } from "../config.js";
 import { createSignInLimiter } from "../session/limit.js";
 import { browserToken, createSessions, requireToken } from "../session/session.js";
+import { catalogRoutes } from "./catalog-routes.js";
 import { orderRoutes, type SignedIn } from "./order-routes.js";
 import type { Route } from "./route.js";
-import { categoryRoutes } from "./category-routes.js";
 import { shippingChargeRoutes } from "./shipping-charge.js";
-import { stockRoute } from "./stock.js";
 
 interface Dependencies {
   detailMemory?: ReturnType<typeof createDetailMemory>;
@@ -182,9 +180,7 @@ function dashboard(config: ServerConfig, dependencies: Dependencies) {
     },
     ...orderRoutes({ reader: orders, memory, now }, signedIn),
     ...shippingChargeRoutes(backend, signedIn),
-    ...productRoutes(backend, signedIn),
-    ...categoryRoutes(backend, signedIn),
-    stockRoute(backend, signedIn),
+    ...catalogRoutes(backend, { reader: orders, memory, now }, signedIn),
   ];
   return { routes, token, forget: sessions.forget };
 }
