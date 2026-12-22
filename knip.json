@@ -4,10 +4,11 @@
     "src/web/main.tsx",
     "src/server/main.ts",
     "src/**/*.test.ts",
+    "dev/fake-backend/**/*.test.ts",
     "e2e/**/*.spec.ts",
     "public/theme-boot.js"
   ],
-  "project": ["src/**/*.{ts,tsx}", "e2e/**/*.ts", "scripts/*.mjs"],
+  "project": ["src/**/*.{ts,tsx}", "dev/fake-backend/**/*.ts", "e2e/**/*.ts", "scripts/*.mjs"],
   "ignoreDependencies": [
     "@fontsource-variable/anek-latin",
     "tailwindcss",
