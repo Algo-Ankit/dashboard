@@ -39,6 +39,26 @@ describe("IST calendar", () => {
     });
   });
 
+  it("uses the same Asia/Kolkata day and hour for wartime labels, parts and ranges", () => {
+    const instant = "1944-12-20T18:00:00Z";
+    expect.soft(formatIstDateTime(instant)).toBe("21 Dec, 12:30 am");
+    expect.soft(istParts(instant)).toEqual({ day: "1944-12-21", hour: 0, weekday: 4 });
+    expect.soft(istDayRange(instant)).toEqual({
+      from: "1944-12-20T17:30:00.000Z",
+      to: "1944-12-21T17:30:00.000Z",
+    });
+  });
+
+  it("starts a calendar day at the offset transition when local midnight is skipped", () => {
+    const transition = "1905-12-31T18:38:50Z";
+    expect.soft(istParts("1905-12-31T18:38:49.999Z").day).toBe("1905-12-31");
+    expect.soft(istParts(transition)).toEqual({ day: "1906-01-01", hour: 0, weekday: 1 });
+    expect.soft(istDayRange(transition)).toEqual({
+      from: "1905-12-31T18:38:50.000Z",
+      to: "1906-01-01T18:30:00.000Z",
+    });
+  });
+
   it("calculates calendar ranges across month and year boundaries", () => {
     const instant = "2027-01-02T12:00:00.000Z";
     expect(istDayRange(instant, { days: 7 })).toEqual({
