@@ -1,4 +1,4 @@
-interface Inventory {
+export interface Inventory {
   track_inventory: boolean;
   allow_backorder: boolean;
   on_hand: number;
@@ -6,7 +6,7 @@ interface Inventory {
   available: number;
 }
 
-interface Variant {
+export interface Variant {
   variant_id: string;
   sku: string | null;
   title: string;
@@ -38,6 +38,20 @@ export interface Product {
   }[];
   created_at: string;
   updated_at: string;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  slug: string;
+  parent_category_id: string | null;
+  is_active: boolean;
+  version: number;
+}
+
+export interface LedgerEntry {
+  reverse: (() => number) | null;
+  undone: boolean;
 }
 
 export function sampleProduct(id: string, at: string): Product {

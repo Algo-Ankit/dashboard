@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { sampleProduct } from "./catalog-data.ts";
+import { sampleProduct, type Category, type LedgerEntry } from "./catalog-data.ts";
 import { createRefund, seedOrder } from "./orders-data.ts";
 
 function uid(): string {
@@ -37,6 +37,8 @@ function sampleShop(now: number) {
     orders: new Map([ready, held, paid].map((order) => [order.order_id, order])),
     refunds: new Map([cancelled, stray].map((refund) => [refund.checkout_id, refund])),
     products: new Map([[product.id, product]]),
+    categories: new Map<string, Category>(),
+    ledger: new Map<string, LedgerEntry>(),
   };
 }
 

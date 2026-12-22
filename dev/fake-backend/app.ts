@@ -1,8 +1,10 @@
 import { setTimeout } from "node:timers/promises";
 import express from "express";
 import { createAuth, requestLimit } from "./auth.ts";
+import { mountCategories } from "./categories.ts";
 import { FakeError, notFound, registerRoutes, sendError } from "./http.ts";
 import { mountOrders } from "./orders.ts";
+import { mountProducts } from "./products.ts";
 import { createState } from "./state.ts";
 
 type Mode = "normal" | "slow" | "down" | "nonsense";
@@ -44,6 +46,8 @@ export function createFakeBackend(options: FakeOptions = {}) {
   const auth = createAuth(state);
   auth.mount(register);
   mountOrders(register, auth, now);
+  mountProducts(register, auth, state);
+  mountCategories(register, auth, state);
   app.use(notFound);
   app.use(sendError);
   return {
