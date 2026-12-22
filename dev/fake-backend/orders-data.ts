@@ -171,7 +171,7 @@ export function seedOrder(
       razorpay_order_id: `order_${uid()}`,
       razorpay_payment_id: `pay_${uid()}`,
       captured_at: at,
-      mode: "upi",
+      mode: "test",
       key_id: null,
     },
     checkout_id: uid(),

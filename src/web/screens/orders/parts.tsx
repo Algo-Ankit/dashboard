@@ -9,6 +9,7 @@ export function OrderLink({ order, tab }: { order: OrderRow; tab: OrderTab }) {
       to="/orders"
       search={{ tab, order: order.order_id }}
       resetScroll={false}
+      data-order={order.order_id}
       className="text-label-lg text-on-surface underline underline-offset-4 tabular-nums"
     >
       {orderNumber(order.order_number)}

@@ -7,6 +7,8 @@ import {
   formatPhone,
   searchProblem,
   waitingText,
+  restockText,
+  refundReason,
 } from "./order-text.js";
 
 const paid = Date.parse("2026-01-01T12:00:00.000Z");
@@ -71,8 +73,43 @@ describe("searchProblem", () => {
   });
 
   it("explains how to search otherwise", () => {
-    for (const text of ["Meera", "10a7", "1234567890123"]) {
+    for (const text of ["Meera", "10a7", "1234567890123", "0", "#", "+91", "-"]) {
       expect(searchProblem(text)).toBe("Search by order number or full phone number.");
     }
+  });
+});
+
+describe("restockText", () => {
+  const line = { title: "Basket", variant_title: "", quantity: 3, restocked_quantity: 0 };
+
+  it("says what went back in stock", () => {
+    expect(restockText({ ...line, restocked_quantity: 3 }, true)).toBe(
+      "Basket: 3 put back in stock",
+    );
+  });
+
+  it("says what could not be put back, in part or in full", () => {
+    expect(restockText(line, true)).toBe(
+      "Basket: 3 could not be put back, correct it in Inventory if you count its stock",
+    );
+    expect(restockText({ ...line, restocked_quantity: 1 }, true)).toBe(
+      "Basket: 1 put back in stock, 2 could not be put back, correct it in Inventory if you count its stock",
+    );
+  });
+
+  it("says when the seller left the stock out", () => {
+    expect(restockText(line, false)).toBe("Basket: not put back in stock");
+  });
+});
+
+describe("refundReason", () => {
+  it.each([
+    ["duplicate_payment", "Paid twice"],
+    ["paid_after_expiry", "Paid too late"],
+    ["amount_mismatch", "Wrong amount"],
+    ["currency_mismatch", "Wrong currency"],
+    ["something_new", "Payment to return"],
+  ])("names %s", (reason, label) => {
+    expect(refundReason(reason)).toBe(label);
   });
 });

@@ -31,6 +31,8 @@ export const orderRow = z.object({
 
 const orderItem = orderRow.extend({
   kind: z.literal("order").optional(),
+  razorpay_payment_id: text.optional(),
+  mode: text.optional(),
   bookable_at: instant,
   city: text,
   line_count: count.nullable(),
@@ -47,6 +49,7 @@ const paymentItem = z.object({
   phone: z.string(),
   amount_paise: count,
   reason: z.string(),
+  mode: text,
   detected_at: instant,
 });
 

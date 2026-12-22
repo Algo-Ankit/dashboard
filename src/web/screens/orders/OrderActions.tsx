@@ -1,57 +1,22 @@
 import { useState } from "react";
 import { waitingText } from "../../../shared/order-text.js";
-import { Button, Card } from "../../components/index.js";
+import { Card } from "../../components/index.js";
 import type { OrderDetail } from "../../data/orders.js";
+import { useRefocus } from "../../useRefocus.js";
 import { useServerNow } from "../../useServerNow.js";
+import { CancelForm } from "./CancelForm.js";
+import { Checking } from "./Checking.js";
+import { Choices } from "./Choices.js";
 import { ConfirmStep } from "./ConfirmStep.js";
-import { SendChoices } from "./SendChoices.js";
-import { ShippedChoices } from "./ShippedChoices.js";
 import { stepVersion, type Pending, type Step } from "./steps.js";
+import { RefundForm } from "./RefundForm.js";
 import { TrackingForm } from "./TrackingForm.js";
-import { useOrderWrite, type WriteState } from "./useOrderWrite.js";
+import { useOrderWrite } from "./useOrderWrite.js";
+import type { WriteState } from "./writeStore.js";
 
 function useHeld(order: OrderDetail, receivedAt: number): string | null {
   const waiting = waitingText(order, useServerNow(order.server_time, receivedAt));
   return waiting?.held ? waiting.text : null;
-}
-
-function Checking({ state, onCheck }: { state: WriteState; onCheck: () => void }) {
-  return (
-    <>
-      <p role="status" className="text-body-md">
-        {state === "checking"
-          ? "Checking what happened to the order"
-          : "We could not check the order. Check your connection, then check again."}
-      </p>
-      {state === "unchecked" ? (
-        <div>
-          <Button onClick={onCheck}>Check again</Button>
-        </div>
-      ) : null}
-    </>
-  );
-}
-
-interface ChoicesProps {
-  order: OrderDetail;
-  held: string | null;
-  onStep: (step: Step) => void;
-}
-
-function Choices({ order, held, onStep }: ChoicesProps) {
-  if (order.fulfillment_status === "unfulfilled") {
-    return <SendChoices order={order} held={held} onStep={onStep} />;
-  }
-  if (order.fulfillment_status === "shipped") {
-    return <ShippedChoices order={order} onStep={onStep} />;
-  }
-  return (
-    <p className="text-body-md">
-      {order.fulfillment_status === "delivered"
-        ? "Delivered. There is nothing left to send."
-        : "Cancelled. There is nothing to send."}
-    </p>
-  );
 }
 
 interface BodyProps {
@@ -66,8 +31,12 @@ interface BodyProps {
 function Body({ order, step, held, sending, onStep, onConfirm }: BodyProps) {
   if (step.kind === "choose") return <Choices order={order} held={held} onStep={onStep} />;
   if (step.kind === "form") {
-    return <TrackingForm order={order} version={step.version} onStep={onStep} />;
+    return <TrackingForm order={order} step={step} onStep={onStep} />;
   }
+  if (step.kind === "cancel") {
+    return <CancelForm order={order} step={step} onStep={onStep} />;
+  }
+  if (step.kind === "refund") return <RefundForm step={step} onStep={onStep} />;
   return (
     <ConfirmStep
       pending={step.pending}
@@ -76,13 +45,17 @@ function Body({ order, step, held, sending, onStep, onConfirm }: BodyProps) {
         onConfirm(step.pending);
       }}
       onBack={() => {
-        onStep({ kind: "choose" });
+        onStep(step.back ?? { kind: "choose" });
       }}
     />
   );
 }
 
 const CHANGED = "This order changed somewhere else. Here is how it looks now.";
+
+function isBusy(state: WriteState): boolean {
+  return state === "checking" || state === "unchecked";
+}
 
 function isStale(step: Step, order: OrderDetail): boolean {
   const version = stepVersion(step);
@@ -99,10 +72,12 @@ export function OrderActions({ identity, order, receivedAt }: Props) {
   const [step, setStep] = useState<Step>({ kind: "choose" });
   const { state, notice, send, check } = useOrderWrite(identity, order.order_id);
   const held = useHeld(order, receivedAt);
-  const busy = state === "checking" || state === "unchecked";
+  const busy = isBusy(state);
   const stale = isStale(step, order);
   const current = notice?.version === order.version ? notice.text : null;
   const message = current ?? (stale && state === "idle" ? CHANGED : null);
+  const shown: Step = stale ? { kind: "choose" } : step;
+  const content = useRefocus(busy ? state : shown.kind);
 
   const confirm = async (pending: Pending) => {
     if (await send(pending.write)) setStep({ kind: "choose" });
@@ -111,23 +86,29 @@ export function OrderActions({ identity, order, receivedAt }: Props) {
   return (
     <Card as="section" aria-label="Shipment" className="flex flex-col gap-gutter-md p-gutter-xl">
       <h2 className="text-headline-lg">Shipment</h2>
-      {message ? (
-        <p role="alert" className="text-label-lg">
-          {message}
-        </p>
-      ) : null}
-      {busy ? (
-        <Checking state={state} onCheck={() => void check()} />
-      ) : (
-        <Body
-          order={order}
-          step={stale ? { kind: "choose" } : step}
-          held={held}
-          sending={state === "sending"}
-          onStep={setStep}
-          onConfirm={(pending) => void confirm(pending)}
-        />
-      )}
+      <div
+        ref={content}
+        tabIndex={-1}
+        className="flex flex-col gap-gutter-md rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+      >
+        {message ? (
+          <p role="alert" className="text-label-lg">
+            {message}
+          </p>
+        ) : null}
+        {busy ? (
+          <Checking state={state} what="order" onCheck={() => void check()} />
+        ) : (
+          <Body
+            order={order}
+            step={shown}
+            held={held}
+            sending={state === "sending"}
+            onStep={setStep}
+            onConfirm={(pending) => void confirm(pending)}
+          />
+        )}
+      </div>
     </Card>
   );
 }

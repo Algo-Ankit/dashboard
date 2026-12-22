@@ -54,8 +54,9 @@ export function paymentLabel(status: string): string {
 
 const refundReasons: Record<string, string> = {
   duplicate_payment: "Paid twice",
-  late_payment: "Paid too late",
+  paid_after_expiry: "Paid too late",
   amount_mismatch: "Wrong amount",
+  currency_mismatch: "Wrong currency",
 };
 
 export function refundReason(reason: string): string {
@@ -89,5 +90,21 @@ export function itemsText(first: Item | null, lineCount: number | null): string 
 
 export function searchProblem(text: string): string | null {
   const digits = text.replace(/[\s#-]/g, "").replace(/^(?:\+91|0)/, "");
-  return /^\d{0,12}$/.test(digits) ? null : "Search by order number or full phone number.";
+  return text === "" || /^\d{1,12}$/.test(digits)
+    ? null
+    : "Search by order number or full phone number.";
+}
+
+export function restockText(line: Item & { restocked_quantity: number }, restock: boolean): string {
+  const name = `${line.title} ${line.variant_title}`.trim();
+  if (!restock) return `${name}: not put back in stock`;
+  const back = line.restocked_quantity;
+  const lost = line.quantity - back;
+  const parts = [
+    back > 0 ? `${String(back)} put back in stock` : "",
+    lost > 0
+      ? `${String(lost)} could not be put back, correct it in Inventory if you count its stock`
+      : "",
+  ];
+  return `${name}: ${parts.filter(Boolean).join(", ")}`;
 }

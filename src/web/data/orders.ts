@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import type { z } from "zod";
+import { z } from "zod";
 import { queryClient, useSessionEnded } from "./client.js";
 import {
   orderDetailAnswer,
@@ -9,6 +9,7 @@ import {
   type deliverBody,
   type orderSearchBody,
   type refundedBody,
+  type resolveBody,
   type shipBody,
   type trackingBody,
 } from "../../shared/api/orders.js";
@@ -102,4 +103,25 @@ export async function readOrderAgain(identity: string, orderId: string): Promise
   const order = await queryClient.query({ ...query, staleTime: 0 });
   refreshLists(identity);
   return order;
+}
+
+export async function resolvePayment(
+  identity: string,
+  checkoutId: string,
+  body: z.input<typeof resolveBody>,
+): Promise<void> {
+  await request(`/refunds/${encodeURIComponent(checkoutId)}/resolve`, {
+    method: "POST",
+    body,
+    schema: z.undefined(),
+  });
+  refreshLists(identity);
+}
+
+export async function readRefundsAgain(identity: string): Promise<void> {
+  await queryClient.refetchQueries(
+    { queryKey: storeKey(identity, "orders", "search", "refunds") },
+    { throwOnError: true },
+  );
+  void queryClient.invalidateQueries({ queryKey: storeKey(identity, "orders", "summary") });
 }

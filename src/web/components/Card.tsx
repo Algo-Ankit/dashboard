@@ -6,6 +6,8 @@ export interface CardProps {
   className?: string;
   children: ReactNode;
   "aria-labelledby"?: string;
+  id?: string;
+  tabIndex?: -1;
 }
 
 export function Card({ as: Tag = "div", className, children, ...rest }: CardProps) {

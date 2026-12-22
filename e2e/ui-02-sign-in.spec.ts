@@ -89,7 +89,7 @@ test("says when the device is offline", async ({ page, context }) => {
 test("shows an error with Retry when the backend answers nonsense", async ({ page, app }) => {
   await page.goto("/dashboard");
   await signIn(page);
-  await expect(page.getByRole("button", { name: "Log in" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: /to pack/ })).toBeVisible();
   app.advance(61_000);
   app.fake.setMode("nonsense");
   await page.reload();

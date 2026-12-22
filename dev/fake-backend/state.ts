@@ -32,7 +32,7 @@ function sampleShop(now: number) {
   paid.payment_status = "refund_pending";
   paid.cancelled_at = stamp;
   const cancelled = createRefund(paid, "order_cancelled", stamp);
-  const stray = createRefund(seedOrder(product, uid, now, 1004), "late_payment", stamp, null);
+  const stray = createRefund(seedOrder(product, uid, now, 1004), "paid_after_expiry", stamp, null);
   const settings: { shipping: Shipping | null } = { shipping: null };
   return {
     orders: new Map([ready, held, paid].map((order) => [order.order_id, order])),
