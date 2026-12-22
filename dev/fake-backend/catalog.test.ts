@@ -2,6 +2,8 @@ import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createFakeBackend } from "./app.ts";
+import { changeCategory } from "./categories.ts";
+import { createState } from "./state.ts";
 
 const products = "/admin/products";
 const categories = "/admin/categories";
@@ -37,6 +39,92 @@ async function open(email = "first@fake.test") {
 }
 
 describe("fake catalog", () => {
+  it("lists archived products when no status is requested", async () => {
+    const { read, write } = await open();
+    const item = created.parse(
+      (
+        await write("post", products).send({
+          title: "Archived example",
+          variants: [sampleVariant()],
+        })
+      ).body,
+    );
+    expect((await write("delete", `${products}/${item.id}?expected_version=1`)).status).toBe(200);
+    const listed = productList.parse((await read(products)).body);
+    expect(listed.items.some((product) => product.id === item.id)).toBe(true);
+    expect(productList.parse((await read(`${products}?status=archived`)).body).items).toEqual([
+      { id: item.id },
+    ]);
+  });
+
+  it("reports whether the whole product is listed when a variant is saved", async () => {
+    const { read, write } = await open();
+    const product = z
+      .object({ id: z.string() })
+      .parse(productList.parse((await read(products)).body).items[0]);
+    const body = {
+      sku: null,
+      title: "Sample",
+      options: {},
+      price_paise: 0,
+      compare_at_price_paise: null,
+    };
+    const url = `${products}/${product.id}/variants`;
+    const inactive = await write("put", `${url}/inactive`).send({
+      ...body,
+      is_active: false,
+      expected_version: 1,
+    });
+    expect(inactive.body).toMatchObject({ listed: true });
+    const deactivated = await write("put", `${url}/natural`).send({
+      ...body,
+      is_active: false,
+      expected_version: 2,
+    });
+    expect(deactivated.body).toMatchObject({ listed: false });
+    const unpriced = await write("put", `${url}/natural`).send({
+      ...body,
+      is_active: true,
+      expected_version: 3,
+    });
+    expect(unpriced.body).toMatchObject({ listed: true });
+  });
+
+  it("limits a category rename by affected products in its subtree", () => {
+    const state = createState(() => Date.UTC(2026, 0, 2));
+    const shop = state.shops.values().next().value;
+    if (shop === undefined) throw new Error("Missing sample store");
+    const sample = shop.products.values().next().value;
+    if (sample === undefined) throw new Error("Missing sample product");
+    const before = {
+      id: state.uid(),
+      name: "Before",
+      slug: "before",
+      parent_category_id: null,
+      is_active: true,
+      version: 1,
+    };
+    const child = {
+      ...before,
+      id: state.uid(),
+      name: "Child",
+      slug: "child",
+      parent_category_id: before.id,
+    };
+    shop.categories.set(before.id, before);
+    shop.categories.set(child.id, child);
+    for (let count = 0; count < 2001; count += 1) {
+      const id = String(count);
+      shop.products.set(id, { ...sample, id, categories: [child.id] });
+    }
+    const after = { ...before, version: 2, name: "After" };
+    expect(() => changeCategory(shop, after, state, before)).toThrow("CATEGORY_TOO_LARGE");
+    expect(shop.categories.get(before.id)).toEqual(before);
+    shop.products.delete("2000");
+    expect(() => changeCategory(shop, after, state, before)).not.toThrow();
+    expect(shop.categories.get(before.id)).toEqual(after);
+  });
+
   it("creates a draft, validates publishing and strict bodies, upserts a variant and archives with undo", async () => {
     const { read, write } = await open();
     const draft = { title: "Coaster", variants: [sampleVariant()] };

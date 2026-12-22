@@ -33,9 +33,7 @@ function item(product: Product) {
 function match(products: Iterable<Product>, query: z.output<typeof body.productQuery>): Product[] {
   const q = query.q?.toLowerCase();
   return Array.from(products)
-    .filter((product) =>
-      query.status === undefined ? product.status !== "archived" : product.status === query.status,
-    )
+    .filter((product) => query.status === undefined || product.status === query.status)
     .filter(
       (product) =>
         query.category_id === undefined || product.categories.includes(query.category_id),

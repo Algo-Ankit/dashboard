@@ -175,7 +175,10 @@ export function saveVariant(
     body: {
       variant_id: variant.variant_id,
       version: product.version,
-      listed: product.status === "active" && variant.is_active && variant.price_paise > 0,
+      listed:
+        product.status === "active" &&
+        !product.is_deleted &&
+        product.variants.some((item) => item.is_active),
       ...save(shop, state, product, before),
     },
   };

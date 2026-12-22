@@ -6,6 +6,7 @@ import { FakeError, empty, fromMap, parse, type Register } from "./http.ts";
 import type { Shop, State } from "./state.ts";
 
 const route = "/admin/categories";
+const MAX_KEYWORD_REFRESH_PRODUCTS = 2_000;
 const param = z.object({ id: ref });
 const name = z.string().trim().min(1).max(100);
 const createBody = z.strictObject({
@@ -38,13 +39,31 @@ function ancestors(categories: Map<string, Category>, category: Category): Categ
   return values;
 }
 
+function checkKeywordRefresh(shop: Shop, category: Category, ids: Set<string>): void {
+  const old = shop.categories.get(category.id);
+  if (
+    old === undefined ||
+    (old.name === category.name && old.parent_category_id === category.parent_category_id)
+  )
+    return;
+  let affected = 0;
+  for (const product of shop.products.values()) {
+    if (product.categories.some((id) => ids.has(id))) affected += 1;
+    if (affected > MAX_KEYWORD_REFRESH_PRODUCTS) {
+      throw new FakeError(409, "CATEGORY_TOO_LARGE", { max: MAX_KEYWORD_REFRESH_PRODUCTS });
+    }
+  }
+}
+
 function save(shop: Shop, category: Category): void {
   const candidate = new Map(shop.categories).set(category.id, category);
-  if (candidate.size > 1000) throw new FakeError(409, "CATEGORY_TOO_LARGE");
+  const subtree = new Set([category.id]);
   for (const value of candidate.values()) {
-    if (ancestors(candidate, value).length >= 3)
-      throw new FakeError(409, "CATEGORY_DEPTH_EXCEEDED");
+    const parents = ancestors(candidate, value);
+    if (parents.length >= 3) throw new FakeError(409, "CATEGORY_DEPTH_EXCEEDED", { max: 3 });
+    if (parents.some((parent) => parent.id === category.id)) subtree.add(value.id);
   }
+  checkKeywordRefresh(shop, category, subtree);
   shop.categories.set(category.id, category);
 }
 
@@ -69,7 +88,12 @@ function answer(shop: Shop, category: Category) {
   return { ...category, visible, product_count };
 }
 
-function changeCategory(shop: Shop, next: Category, state: State, before: Category | undefined) {
+export function changeCategory(
+  shop: Shop,
+  next: Category,
+  state: State,
+  before: Category | undefined,
+) {
   save(shop, next);
   return record(shop, state, () => {
     const current = fromMap(shop.categories, next.id, "CATEGORY_NOT_FOUND");
