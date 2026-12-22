@@ -154,10 +154,24 @@ export const orderDetailAnswer = orderDetailFields.extend({
 });
 
 const expected = { expected_version: count };
-const courier = z.string().trim().min(1).max(100);
-const awb = z.string().trim().min(1).max(64);
-const trackingUrl = z.url({ protocol: /^https$/ }).max(500);
-const note = z.string().max(500);
+const plain = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .refine((value) => !/\p{Cc}/u.test(value), "Must not contain control characters");
+const courier = plain(100);
+const awb = plain(64);
+const trackingUrl = z
+  .url({ protocol: /^https$/ })
+  .max(500)
+  .refine((value) => {
+    const url = URL.parse(value);
+    return !/[\s\p{Cc}]/u.test(value) && url?.username === "" && url.password === "";
+  }, "Must be an https:// link");
+const note = z.string().trim().min(1).max(500);
+const refundReference = z.string().regex(/^rfnd_[A-Za-z0-9]{6,40}$/);
 
 export const shipBody = z.strictObject({
   ...expected,
@@ -182,13 +196,10 @@ export const cancelBody = z.strictObject({
 });
 export const refundedBody = z.strictObject({
   ...expected,
-  razorpay_refund_id: z
-    .string()
-    .regex(/^rfnd_[A-Za-z0-9]+$/)
-    .optional(),
+  razorpay_refund_id: refundReference.optional(),
   note: note.optional(),
 });
 export const resolveBody = z.strictObject({
-  razorpay_payment_id: z.string().regex(/^pay_[A-Za-z0-9]+$/),
+  razorpay_payment_id: z.string().regex(/^pay_[A-Za-z0-9]{6,40}$/),
   note: note.optional(),
 });

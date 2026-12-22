@@ -183,6 +183,13 @@ describe("shipping", () => {
     ["cancel", { ...version, reason: "other" }],
     ["cancel", { ...version, reason: "bored", restock: true }],
     ["refunded", { ...version, razorpay_refund_id: "nope" }],
+    ["refunded", { ...version, razorpay_refund_id: "rfnd_abc" }],
+    ["refunded", { ...version, note: "" }],
+    ["cancel", { ...version, reason: "other", restock: true, note: "  " }],
+    ["ship", { ...shipment, courier_partner: "Delhi\nvery" }],
+    ["ship", { ...shipment, awb_number: "AW\u0007B" }],
+    ["ship", { ...shipment, tracking_url: "https://user:pass@track.example" }],
+    ["ship", { ...shipment, tracking_url: "https://track.example/a b" }],
   ])("refuses a wrong %s body before the backend", async (action, body) => {
     const { addOrder, owner } = await start();
     const order = addOrder(HOUR);
@@ -226,7 +233,7 @@ describe("cancel and refund", () => {
     expect((tab.body as { items: unknown[] }).items).toHaveLength(1);
     const refunded = await owner.post(`${path}/refunded`, {
       expected_version: 1,
-      razorpay_refund_id: "rfnd_abc",
+      razorpay_refund_id: "rfnd_abc123",
     });
     expect(orderDetailAnswer.parse(refunded.body).payment_status).toBe("refunded");
     const again = await owner.post(`${path}/refunded`, { expected_version: 2 });
@@ -262,6 +269,8 @@ describe("cancel and refund", () => {
     });
     const path = `/refunds/${order.checkout_id}/resolve`;
     const body = { razorpay_payment_id: payment };
+    expect((await owner.post(path, { razorpay_payment_id: "pay_abc" })).status).toBe(400);
+    expect((await owner.post(path, { ...body, note: "" })).status).toBe(400);
     const other = await signIn("second@fake.test");
     expect(code(await other.post(path, body))).toBe("REFUND_ISSUE_NOT_FOUND");
     expect((await owner.post(path, { ...body, amount_paise: 1 })).status).toBe(400);
@@ -304,7 +313,7 @@ describe("a write that times out", () => {
     );
     const before = writes().length;
     const response = await owner.post(`/refunds/${"a".repeat(24)}/resolve`, {
-      razorpay_payment_id: "pay_abc",
+      razorpay_payment_id: "pay_abc123",
     });
     expect(response.status).toBe(502);
     expect(writes()).toHaveLength(before + 1);
