@@ -1,7 +1,14 @@
-import { useSyncExternalStore } from "react";
-import { Button, Card, EmptyState, ErrorState, LoadingState } from "../../components/index.js";
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  RefreshFailed,
+} from "../../components/index.js";
 import { rowKey, useOrderSearch, type OrderTab, type SearchItem } from "../../data/orders.js";
 import { useServerNow } from "../../useServerNow.js";
+import { useWide } from "../../useWide.js";
 import { ORDERS_LIST } from "./listFocus.js";
 import { OrderCard, OrderTable } from "./OrderRows.js";
 import { PaymentCard } from "./PaymentRows.js";
@@ -24,16 +31,6 @@ const emptyTabs: Record<OrderTab, { title: string; description: string }> = {
   all: { title: "No orders yet", description: NEW_ORDERS },
 };
 
-const WIDE = "(min-width: 1280px)";
-
-function watchWidth(listener: () => void): () => void {
-  const media = window.matchMedia(WIDE);
-  media.addEventListener("change", listener);
-  return () => {
-    media.removeEventListener("change", listener);
-  };
-}
-
 interface RowsProps {
   items: SearchItem[];
   tab: OrderTab;
@@ -42,7 +39,7 @@ interface RowsProps {
 }
 
 function Rows({ items, tab, serverTime, receivedAt }: RowsProps) {
-  const wide = useSyncExternalStore(watchWidth, () => window.matchMedia(WIDE).matches);
+  const wide = useWide();
   const now = useServerNow(serverTime, receivedAt);
   const orders = items.flatMap((item) => ("order_id" in item ? [item] : []));
   if (wide && tab !== "refunds") return <OrderTable rows={orders} tab={tab} now={now} />;
@@ -59,26 +56,6 @@ function Row({ item, tab, now }: { item: SearchItem; tab: OrderTab; now: number 
   if (!("order_id" in item)) return <PaymentCard payment={item} />;
   if (tab === "refunds") return <RefundOrderCard order={item} now={now} />;
   return <OrderCard order={item} tab={tab} now={now} />;
-}
-
-interface RefreshProps {
-  shown: boolean;
-  retrying: boolean;
-  onRetry: () => void;
-}
-
-function RefreshFailed({ shown, retrying, onRetry }: RefreshProps) {
-  if (!shown) return null;
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-gutter-sm border-b border-outline-subtle p-gutter-lg">
-      <p role="alert" className="text-label-md text-danger">
-        Could not refresh. This list may be out of date.
-      </p>
-      <Button pending={retrying} onClick={onRetry}>
-        Retry
-      </Button>
-    </div>
-  );
 }
 
 function Empty({ tab, query }: { tab: OrderTab; query: string }) {

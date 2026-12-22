@@ -7,11 +7,11 @@ import { Button, CopyButton, Field, Tag } from "../../components/index.js";
 import { readRefundsAgain, resolvePayment, type PaymentRow } from "../../data/orders.js";
 import { useStoreIdentity } from "../../data/session.js";
 import { useRefocus } from "../../useRefocus.js";
-import { Checking } from "./Checking.js";
+import { Checking } from "../../Checking.js";
 import { textOf } from "./formText.js";
 import { focusList } from "./listFocus.js";
 import { TestPayment } from "./TestPayment.js";
-import { useWrite } from "./writeStore.js";
+import { useWrite } from "../../writeStore.js";
 
 function ResolveForm({ sending, onBack, onConfirm }: ResolveProps) {
   const submit = (event: SyntheticEvent<HTMLFormElement>) => {
