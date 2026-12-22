@@ -188,9 +188,24 @@ test.describe("on a PC", () => {
     const second = await context.newPage();
     await allScreensOn(second);
     await second.goto("/dashboard");
+    let revalidate = () => {};
+    const sessionPending = new Promise<void>((resolve) => {
+      revalidate = resolve;
+    });
+    await page.route("**/api/dashboard/session", async (route) => {
+      await sessionPending;
+      await route.continue();
+    });
     await second.getByRole("button", { name: /First shop/ }).click();
-    await second.getByRole("button", { name: "Log out" }).click();
-    await signIn(second, "second@fake.test");
+    try {
+      await second.getByRole("button", { name: "Log out" }).click();
+      await signIn(second, "second@fake.test");
+      await expect(page.getByText("Opening your dashboard")).toBeVisible();
+      await expect(page.getByRole("button", { name: /First shop/ })).toHaveCount(0);
+      await expect(ordersLink(page)).toHaveCount(0);
+    } finally {
+      revalidate();
+    }
     await expect(page.getByRole("button", { name: /Second shop/ })).toBeVisible();
     await expect(ordersLink(page)).toHaveAccessibleName("Orders 9 to pack");
   });

@@ -10,7 +10,8 @@ const STORE_KEY = "store";
 const tabs = new BroadcastChannel("persai-dashboard-session");
 
 tabs.onmessage = () => {
-  void queryClient.invalidateQueries({ queryKey: SESSION_KEY });
+  void queryClient.resetQueries({ queryKey: SESSION_KEY });
+  queryClient.removeQueries({ queryKey: [STORE_KEY] });
 };
 
 export function identityOf(session: Session): string {
@@ -32,7 +33,11 @@ function keepOnly(session: Session): Session {
 export function useSession() {
   return useQuery({
     queryKey: SESSION_KEY,
-    queryFn: async () => keepOnly(await request("/session", { schema: sessionAnswer })),
+    queryFn: async ({ signal }) => {
+      const session = await request("/session", { schema: sessionAnswer });
+      signal.throwIfAborted();
+      return keepOnly(session);
+    },
     refetchOnWindowFocus: "always",
   });
 }
