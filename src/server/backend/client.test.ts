@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { createBackendClient, readList } from "./client.js";
+import { createBackendClient, readList, type ApiError } from "./client.js";
 
 const address = { backendUrl: "https://backend.example", backendOrigin: "https://allowed.example" };
 const scope = { sessionId: "a".repeat(43), storeId: "b".repeat(24) };
@@ -96,6 +96,89 @@ describe("backend client", () => {
     await expect(
       createBackendClient(address, fetcher)({ path: "/admin/auth/me", schema: item }),
     ).rejects.toMatchObject({ status: mappedStatus, code: mappedCode, retryAfter });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  const fail = (status: number, code: string, details: unknown, retryAfter?: string) =>
+    createBackendClient(
+      address,
+      vi
+        .fn<typeof fetch>()
+        .mockImplementation(() =>
+          Promise.resolve(
+            Response.json(
+              { error: { code, message: "host db-7.internal", details, trace: "stack" } },
+              { status, headers: retryAfter === undefined ? {} : { "Retry-After": retryAfter } },
+            ),
+          ),
+        ),
+    )({ path: "/admin/orders", schema: item }).then(
+      () => expect.unreachable(),
+      (thrown: unknown) => thrown as ApiError,
+    );
+
+  it.each([
+    [409, "VERSION_CONFLICT", { current_version: 3 }],
+    [409, "SKU_TAKEN", { sku: "AB-1" }],
+    [409, "STOCK_BELOW_RESERVED", { on_hand: 1, reserved: 2 }],
+    [409, "OPTION_IN_USE", { variant_id: "red-s", option: "size", value: "s" }],
+  ])("keeps only the documented details of %i %s", async (status, code, details) => {
+    const thrown = await fail(status, code, { ...details, host: "db-7.internal" });
+    expect(thrown).toMatchObject({ status, code });
+    expect(thrown.details).toEqual(details);
+    expect(thrown.message).not.toContain("internal");
+  });
+
+  it("never forwards upstream text in details or headers", async () => {
+    await expect(fail(503, "AUTH_UNAVAILABLE", { host: "db-7" })).resolves.toMatchObject({
+      status: 503,
+      details: null,
+    });
+    await expect(fail(409, "VERSION_CONFLICT", { current_version: "db-7" })).resolves.toMatchObject(
+      {
+        details: null,
+      },
+    );
+    const invalid = await fail(400, "VALIDATION_ERROR", {
+      issues: [{ path: "body.sku", message: "owner@example.test", input: "secret" }],
+    });
+    expect(invalid.details).toEqual({ issues: [{ path: "body.sku", message: "Invalid value" }] });
+    const limited = await fail(429, "RATE_LIMITED", { retry_after_seconds: 12 }, "db-7");
+    expect(limited.retryAfter).toBeUndefined();
+  });
+
+  it.each([
+    [409, "SOMETHING_NEW"],
+    [400, "VERSION_CONFLICT"],
+    [500, "INTERNAL_ERROR"],
+    [502, "VERSION_CONFLICT"],
+  ])("treats the undocumented answer %i %s as a backend error", async (status, code) => {
+    await expect(fail(status, code, null)).resolves.toMatchObject({
+      status: 502,
+      code: "BACKEND_ERROR",
+      details: null,
+    });
+  });
+
+  it("stops reading an oversized answer, cancels it and does not retry", async () => {
+    const cancel = vi.fn();
+    const chunk = new Uint8Array(1_048_576).fill(32);
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(() =>
+      Promise.resolve(
+        new Response(
+          new ReadableStream<Uint8Array>({
+            pull(controller) {
+              controller.enqueue(chunk);
+            },
+            cancel,
+          }),
+        ),
+      ),
+    );
+    await expect(
+      createBackendClient(address, fetcher)({ path: "/admin/orders", schema: item }),
+    ).rejects.toMatchObject({ status: 502, code: "BACKEND_ERROR" });
+    expect(cancel).toHaveBeenCalledTimes(1);
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 

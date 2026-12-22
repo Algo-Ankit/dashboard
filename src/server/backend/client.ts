@@ -1,5 +1,9 @@
 import type { z } from "zod";
 import { errorEnvelope } from "../../shared/api/errors.js";
+import { readJson } from "./body.js";
+import { ApiError, backendError, translateError } from "./errors.js";
+
+export { ApiError, backendError };
 
 interface BackendAddress {
   backendUrl: string;
@@ -26,53 +30,6 @@ interface BackendAnswer<Body> {
   headers: Headers;
 }
 
-export class ApiError extends Error {
-  readonly status: number;
-  readonly code: string;
-  readonly details: z.output<typeof errorEnvelope>["error"]["details"];
-  readonly retryAfter?: string;
-
-  constructor(status: number, error: z.output<typeof errorEnvelope>["error"], retryAfter?: string) {
-    super(error.message);
-    this.status = status;
-    this.code = error.code;
-    this.details = error.details;
-    if (retryAfter !== undefined) this.retryAfter = retryAfter;
-  }
-}
-
-export function backendError(): ApiError {
-  return new ApiError(502, {
-    code: "BACKEND_ERROR",
-    message: "Backend request failed",
-    details: null,
-  });
-}
-
-function translateError(
-  status: number,
-  error: z.output<typeof errorEnvelope>["error"],
-  headers: Headers,
-): ApiError {
-  switch (error.code) {
-    case "ADMIN_UNAUTHENTICATED":
-      return new ApiError(401, { code: "SESSION_ENDED", message: "Session ended", details: null });
-    case "AUTH_UNAVAILABLE":
-      return new ApiError(503, error);
-    case "ADMIN_STORE_FORBIDDEN":
-    case "ADMIN_ORIGIN_NOT_ALLOWED":
-    case "INTERNAL_ERROR":
-      return backendError();
-    default:
-      if (status >= 500) return backendError();
-      return new ApiError(
-        status,
-        error,
-        status === 429 ? (headers.get("Retry-After") ?? undefined) : undefined,
-      );
-  }
-}
-
 function requestUrl(origin: string, path: string, query: URLSearchParams | undefined): URL {
   if (!/^\/admin(?:\/[A-Za-z0-9_-]+)+$/.test(path)) throw backendError();
   const url = new URL(path, origin);
@@ -94,11 +51,6 @@ function requestOptions(origin: string, request: BackendRequest<z.ZodType>): Req
     body: request.body === undefined ? null : JSON.stringify(request.body),
     signal: AbortSignal.timeout(10_000),
   };
-}
-
-async function parseBody(response: Response): Promise<unknown> {
-  if (response.status === 204) return undefined;
-  return response.json();
 }
 
 function parsedAnswer<Schema extends z.ZodType>(
@@ -131,7 +83,7 @@ export function createBackendClient(address: BackendAddress, fetcher: typeof fet
       try {
         response = await fetcher(url, requestOptions(address.backendOrigin, request));
         if (response.status >= 300 && response.status < 400) throw backendError();
-        return parsedAnswer(response, await parseBody(response), request.schema);
+        return parsedAnswer(response, await readJson(response), request.schema);
       } catch (error) {
         if (attempt === attempts || !canRetry(response, error)) {
           throw error instanceof ApiError ? error : backendError();
