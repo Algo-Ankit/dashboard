@@ -12,6 +12,7 @@ import { orderSearchAnswer } from "../../shared/api/orders.js";
 import { createDetailMemory } from "../backend/detail-memory.js";
 
 let harness: Harness;
+
 afterEach(async () => {
   await harness.close();
 });
@@ -101,6 +102,48 @@ describe("to pack", () => {
     expect(new Set(all).size).toBe(all.length);
     expect(new Set(all)).toEqual(new Set([...orders, arrived].map((order) => order.order_id)));
     expect(rest.at(-1)).toBe(arrived.order_id);
+  });
+
+  it.each([
+    ["to_pack", "paid", "unfulfilled"],
+    ["refunds", "refund_pending", "cancelled"],
+  ] as const)("pages %s orders of one instant without gaps", async (tab, payment, state) => {
+    const { addOrder } = await start();
+    const orders = Array.from({ length: 45 }, () =>
+      addOrder(HOUR, (order) => {
+        order.payment_status = payment;
+        order.fulfillment_status = state;
+      }),
+    );
+    const seen = await everyPage({ tab });
+    expect(seen).toHaveLength(45);
+    expect(new Set(seen)).toEqual(new Set(orders.map((order) => order.order_id)));
+  });
+
+  it("lists an order once when two backend pages both carry it", async () => {
+    const rows: object[] = [];
+    const { addOrder } = await start({
+      intercept: (url) => {
+        if (url.pathname !== "/admin/orders") return undefined;
+        const next = url.searchParams.has("cursor") ? null : "second";
+        return Promise.resolve(Response.json({ items: rows, next_cursor: next }));
+      },
+    });
+    const order = addOrder(HOUR);
+    const { order_id, order_number, status, payment_status, fulfillment_status, created_at } =
+      order;
+    rows.push({
+      order_id,
+      order_number,
+      status,
+      payment_status,
+      fulfillment_status,
+      total_paise: order.pricing.total_paise,
+      item_count: 1,
+      customer: { name: null, phone: null },
+      created_at,
+    });
+    expect(ids(await search({ tab: "to_pack" }))).toEqual([order_id]);
   });
 
   it("fails rather than show part of a list longer than forty pages", async () => {

@@ -305,6 +305,24 @@ describe("a write that times out", () => {
     expect(writes()).toHaveLength(before + 1);
   });
 
+  it("leaves one shipment when the backend acted before the answer was lost", async () => {
+    let lost = false;
+    const { addOrder, owner } = await start((url, init) => {
+      if (lost || !url.pathname.endsWith("/ship")) return undefined;
+      lost = true;
+      return fetch(url, init).then(() =>
+        Promise.reject(new DOMException("Timed out", "TimeoutError")),
+      );
+    });
+    const order = addOrder(HOUR);
+    const path = `/orders/${order.order_id}`;
+    expect((await owner.post(`${path}/ship`, shipment)).status).toBe(502);
+    const read = orderDetailAnswer.parse((await owner.get(path)).body);
+    expect(read).toMatchObject({ fulfillment_status: "shipped", version: 1 });
+    expect(code(await owner.post(`${path}/ship`, shipment))).toBe("INVALID_TRANSITION");
+    expect(order.status_history).toHaveLength(1);
+  });
+
   it("is sent once: resolve", async () => {
     const { owner } = await start((url, init) =>
       url.pathname.endsWith("/resolve") && init?.method === "POST"
