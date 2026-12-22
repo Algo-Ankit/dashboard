@@ -68,6 +68,16 @@ describe("IST calendar", () => {
 describe("order clock state", () => {
   const paidAt = "2026-12-20T18:15:00Z";
 
+  it("rejects offset-free strings and invalid instants", () => {
+    expect.soft(() => istParts("2026-12-20T20:00:00")).toThrow(RangeError);
+    expect.soft(() => istParts("-2026")).toThrow(RangeError);
+    expect.soft(() => istParts("20 Dec 2026 13:04 Marchz")).toThrow(RangeError);
+
+    for (const now of ["invalid", "2026-13-20T20:00:00Z", new Date(NaN), NaN, 8.64e15 + 1]) {
+      expect.soft(() => orderClock(paidAt, now)).toThrow(RangeError);
+    }
+  });
+
   it.each([
     ["2026-12-20T18:27:59.000Z", true, 18],
     ["2026-12-20T18:44:59.000Z", true, 1],

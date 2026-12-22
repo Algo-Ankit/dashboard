@@ -4,6 +4,8 @@ const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 const HOLD_MS = 30 * MINUTE_MS;
 const IST_OFFSET_MS = (5 * 60 + 30) * MINUTE_MS;
+const MAX_DATE_MS = 8.64e15;
+const EXPLICIT_TIME_ZONE = /(?:[\d\s]Z|\b(?:UTC|GMT)|:\d{2}(?:\.\d+)?\s*[+-]\d{2}:?\d{2})\s*$/i;
 const IST_DATE_TIME = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata",
   day: "numeric",
@@ -14,7 +16,14 @@ const IST_DATE_TIME = new Intl.DateTimeFormat("en-IN", {
 });
 
 function instantMs(instant: Instant): number {
-  return typeof instant === "string" ? Date.parse(instant) : instant.valueOf();
+  if (typeof instant === "string" && !EXPLICIT_TIME_ZONE.test(instant)) {
+    throw new RangeError("An instant string requires an explicit time zone");
+  }
+  const ms = typeof instant === "string" ? Date.parse(instant) : instant.valueOf();
+  if (!Number.isFinite(ms) || Math.abs(ms) > MAX_DATE_MS) {
+    throw new RangeError("Invalid instant");
+  }
+  return ms;
 }
 
 export function istParts(instant: Instant) {
