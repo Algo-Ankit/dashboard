@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { count, variantName } from "../../../shared/inventory-text.js";
 import { Button, Card } from "../../components/index.js";
 import type { InventoryItem } from "../../data/inventory.js";
+import type { ReactNode } from "react";
 import { StockCorrection } from "./StockCorrection.js";
 
 function CloseButton() {
@@ -15,6 +16,7 @@ function CloseButton() {
 
 function reveal(element: HTMLElement | null): void {
   element?.scrollIntoView({ block: "nearest" });
+  element?.querySelector("aside")?.focus({ preventScroll: true });
 }
 
 function Summary({ item }: { item: InventoryItem }) {
@@ -36,9 +38,10 @@ interface Props {
   identity: string;
   item: InventoryItem | undefined;
   chosen: boolean;
+  children: ReactNode;
 }
 
-export function VariantPanel({ identity, item, chosen }: Props) {
+export function VariantPanel({ identity, item, chosen, children }: Props) {
   return (
     <div
       ref={chosen ? reveal : null}
@@ -46,8 +49,9 @@ export function VariantPanel({ identity, item, chosen }: Props) {
     >
       <Card
         as="aside"
+        tabIndex={-1}
         aria-label="Variant stock"
-        className="flex flex-col gap-gutter-lg p-gutter-lg"
+        className="flex flex-col gap-gutter-lg p-gutter-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
         <div className="flex items-start justify-between gap-gutter-sm border-b border-outline-subtle pb-gutter-md">
           {item ? (
@@ -63,6 +67,7 @@ export function VariantPanel({ identity, item, chosen }: Props) {
             </div>
           ) : null}
         </div>
+        {children}
         {item ? <StockCorrection identity={identity} item={item} /> : null}
       </Card>
     </div>

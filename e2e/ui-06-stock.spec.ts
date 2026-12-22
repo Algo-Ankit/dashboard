@@ -290,6 +290,7 @@ test.describe("undo", () => {
     await undo(page).click();
     await expect(page.getByRole("alert")).toContainText("It has been updated");
     await expect(row(page, "Kurta")).toContainText("12");
+    await expect(undo(page)).toHaveCount(0);
     expect(stockOf(app, product).on_hand).toBe(12);
   });
 

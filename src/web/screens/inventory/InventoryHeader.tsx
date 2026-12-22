@@ -1,7 +1,7 @@
+import type { ReactNode } from "react";
 import { count, inventoryHeading } from "../../../shared/inventory-text.js";
 import { Card } from "../../components/index.js";
 import type { InventoryItem } from "../../data/inventory.js";
-import { UndoBanner } from "./UndoBanner.js";
 
 function Counted({ items }: { items: InventoryItem[] }) {
   const tracked = items.filter((item) => item.track_inventory);
@@ -21,7 +21,13 @@ function Counted({ items }: { items: InventoryItem[] }) {
   );
 }
 
-export function InventoryHeader({ identity, items }: { identity: string; items: InventoryItem[] }) {
+export function InventoryHeader({
+  items,
+  children,
+}: {
+  items: InventoryItem[];
+  children: ReactNode;
+}) {
   return (
     <Card
       as="header"
@@ -33,7 +39,7 @@ export function InventoryHeader({ identity, items }: { identity: string; items: 
         </h1>
         {items.length > 0 ? <Counted items={items} /> : null}
       </div>
-      <UndoBanner identity={identity} />
+      {children}
     </Card>
   );
 }

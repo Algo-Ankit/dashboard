@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useLayoutEffect, useSyncExternalStore } from "react";
 import { failureCode } from "./data/request.js";
 
 export type WriteState = "idle" | "sending" | "checking" | "unchecked";
@@ -11,7 +11,7 @@ interface Notice {
 interface Entry {
   state: WriteState;
   notice: Notice | null;
-  failed: { code: string; version: number };
+  failed: { code: string; version: number; reread: () => Promise<number> };
 }
 
 export interface Job {
@@ -21,7 +21,11 @@ export interface Job {
   reread: () => Promise<number>;
 }
 
-const fresh: Entry = { state: "idle", notice: null, failed: { code: "", version: 0 } };
+const fresh: Entry = {
+  state: "idle",
+  notice: null,
+  failed: { code: "", version: 0, reread: () => Promise.resolve(0) },
+};
 const entries = new Map<string, Entry>();
 const listeners = new Set<() => void>();
 
@@ -45,6 +49,15 @@ export function clearNotice(key: string): void {
   if (read(key).notice) change(key, { notice: null });
 }
 
+export function useClearNoticeOnLeave(key: string): void {
+  useLayoutEffect(
+    () => () => {
+      clearNotice(key);
+    },
+    [key],
+  );
+}
+
 const notices: Record<string, string> = {
   INVALID_TRANSITION: "This order changed somewhere else. Here is how it looks now.",
   VERSION_CONFLICT: "This order changed somewhere else. Here is how it looks now.",
@@ -63,11 +76,11 @@ function noticeFor(job: Job, code: string, changed: boolean): string {
 }
 
 async function check(job: Job): Promise<void> {
-  const { key, reread } = job;
+  const { key } = job;
+  const { failed } = read(key);
   change(key, { state: "checking" });
   try {
-    const version = await reread();
-    const { failed } = read(key);
+    const version = await failed.reread();
     const text = noticeFor(job, failed.code, version !== failed.version);
     change(key, { state: "idle", notice: { text, version } });
   } catch {
@@ -83,7 +96,7 @@ async function send(job: Job, version: number, perform: () => Promise<unknown>):
     change(job.key, { state: "idle" });
     return true;
   } catch (error) {
-    change(job.key, { failed: { code: failureCode(error), version } });
+    change(job.key, { failed: { code: failureCode(error), version, reread: job.reread } });
     await check(job);
     return false;
   }

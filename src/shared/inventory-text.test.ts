@@ -78,6 +78,8 @@ describe("stock change", () => {
   it.each([
     ["change", "", "Enter a whole number"],
     ["change", "1.5", "Enter a whole number"],
+    ["change", "1,5", "Enter a whole number"],
+    ["change", "1 5", "Enter a whole number"],
     ["change", "two", "Enter a whole number"],
     ["change", "0", "Enter how many to add or remove"],
     ["change", "-11", "On hand cannot go below 2, the number reserved for shoppers"],

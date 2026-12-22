@@ -67,7 +67,8 @@ type StockChange =
   | { problem: string }
   | { body: z.input<typeof stockAdjustment>; onHand: number; available: number };
 
-const written = { change: /^[+-]?\d{1,9}$/, set: /^\d{1,9}$/ };
+const digits = String.raw`(?:\d{1,9}|\d{1,3}(?:,\d{2,3})*,\d{3})`;
+const written = { change: new RegExp(`^[+-]?${digits}$`), set: new RegExp(`^${digits}$`) };
 
 function limitProblem(onHand: number, reserved: number): string | null {
   if (onHand > MAX_ON_HAND) return `On hand can be up to ${count(MAX_ON_HAND)}`;
@@ -82,9 +83,9 @@ export function stockChange(
   mode: StockMode,
   typed: string,
 ): StockChange {
-  const text = typed.replace(/[\s,]/g, "").replace("\u2212", "-");
+  const text = typed.trim().replace("\u2212", "-");
   if (!written[mode].test(text)) return { problem: "Enter a whole number" };
-  const amount = Number(text);
+  const amount = Number(text.replaceAll(",", ""));
   const onHand = mode === "change" ? row.on_hand + amount : amount;
   const problem = limitProblem(onHand, row.reserved);
   if (problem) return { problem };

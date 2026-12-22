@@ -11,6 +11,7 @@ import { useStoreIdentity } from "../../data/session.js";
 import { useWide } from "../../useWide.js";
 import { InventoryHeader } from "./InventoryHeader.js";
 import { InventoryRows } from "./InventoryRows.js";
+import { UndoBanner } from "./UndoBanner.js";
 import { VariantPanel } from "./VariantPanel.js";
 
 const LIST = "inventory-list";
@@ -28,11 +29,16 @@ function useReturnToRow(item: string | undefined): void {
   }, [item]);
 }
 
-function useShownItem(item: string | undefined, items: InventoryItem[]): string | undefined {
+function useShownItem(
+  item: string | undefined,
+  items: InventoryItem[],
+  loaded: boolean,
+): string | undefined {
   const wide = useWide();
   const [first, setFirst] = useState<string>();
   const top = items[0];
   if (!first && top) setFirst(itemKey(top));
+  if (!loaded) return undefined;
   return item ?? (wide ? first : undefined);
 }
 
@@ -69,12 +75,14 @@ function List({ inventory, shown }: { inventory: ReturnType<typeof useInventory>
 export function InventoryScreen({ item }: { item?: string | undefined }) {
   const identity = useStoreIdentity();
   const inventory = useInventory(identity);
-  const items = inventory.data?.items;
-  const shown = useShownItem(item, items ?? []);
+  const { items } = inventory.data ?? { items: [] };
+  const shown = useShownItem(item, items, inventory.data !== undefined);
+  const wide = useWide();
   useReturnToRow(item);
+  const undo = <UndoBanner identity={identity} items={items} />;
   return (
     <>
-      <InventoryHeader identity={identity} items={items ?? []} />
+      <InventoryHeader items={items}>{wide || !shown ? undo : null}</InventoryHeader>
       <div className="flex flex-col gap-gutter-lg xl:grid xl:grid-cols-12 xl:items-start">
         <Card
           as="section"
@@ -85,13 +93,15 @@ export function InventoryScreen({ item }: { item?: string | undefined }) {
         >
           <List inventory={inventory} shown={shown ?? ""} />
         </Card>
-        {items && shown ? (
+        {shown ? (
           <VariantPanel
             key={shown}
             identity={identity}
             item={items.find((candidate) => itemKey(candidate) === shown)}
             chosen={shown === item}
-          />
+          >
+            {wide ? null : undo}
+          </VariantPanel>
         ) : null}
       </div>
     </>

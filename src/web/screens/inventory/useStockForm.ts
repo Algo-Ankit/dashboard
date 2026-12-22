@@ -6,26 +6,29 @@ import { useStockWrite, type SaveResult } from "./useStockWrite.js";
 
 export function useStockForm(identity: string, item: InventoryItem) {
   const [chosen, setMode] = useState<StockMode>("change");
-  const [typed, setTyped] = useState("");
+  const [text, setText] = useState("");
   const [seen, setSeen] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [moved, setMoved] = useState(false);
   const { state, notice, save, check } = useStockWrite(identity, item);
   const mode = item.track_inventory ? chosen : "set";
+  const typed = mode === chosen ? text : "";
   const change = stockChange(item, mode, typed);
 
   const type = (value: string) => {
-    setTyped(value);
+    setText(value);
+    setMode(mode);
     setProblem(null);
     setSeen(value === "" ? null : (seen ?? item.on_hand));
   };
   const pick = (next: StockMode) => {
+    type("");
     setMode(next);
     setMoved(false);
-    type("");
   };
   const settle = (result: SaveResult) => {
     if (result === "saved" || (result === "unsure" && mode === "change")) type("");
+    if (result === "saved" && !item.track_inventory) setMode("change");
     if (result !== "saved") setSeen(latestItem(identity, itemKey(item))?.on_hand ?? null);
   };
   const submit = async (): Promise<boolean> => {

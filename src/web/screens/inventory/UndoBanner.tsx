@@ -1,15 +1,17 @@
+import { useState } from "react";
 import { Checking } from "../../Checking.js";
 import { Button } from "../../components/index.js";
 import {
   forgetChange,
   readInventoryAgain,
   undoStock,
-  useStockChanges,
+  useUndoable,
+  type InventoryItem,
   type StockChanged,
 } from "../../data/inventory.js";
 import { failureCode } from "../../data/request.js";
 import { useRefocus } from "../../useRefocus.js";
-import { useWrite } from "../../writeStore.js";
+import { useClearNoticeOnLeave, useWrite } from "../../writeStore.js";
 import { STORE_SUSPENDED, TOO_MANY, undoKey } from "./notices.js";
 
 const GONE = "That change can no longer be undone. Correct the count instead.";
@@ -45,7 +47,7 @@ async function undoOnce(identity: string, change: StockChanged): Promise<void> {
 }
 
 interface OfferProps {
-  notice: string | undefined;
+  notice: string | null;
   change: StockChanged | undefined;
   sending: boolean;
   onUndo: (change: StockChanged) => void;
@@ -79,35 +81,65 @@ function Offer({ notice, change, sending, onUndo }: OfferProps) {
   );
 }
 
-function useUndo(identity: string, change: StockChanged | undefined) {
-  return useWrite({
-    key: undoKey(identity),
+interface Undone {
+  text: string;
+  next: string | undefined;
+}
+
+function useUndo(identity: string, items: InventoryItem[]) {
+  const key = undoKey(identity);
+  const changes = useUndoable(identity, items);
+  const change = changes.at(-1);
+  const [undone, setUndone] = useState<Undone | null>(null);
+  useClearNoticeOnLeave(key);
+  const { state, notice, send, check } = useWrite({
+    key,
     what: "stock",
     notices,
     reread: async () => {
-      const { items } = await readInventoryAgain(identity);
-      return items.find((item) => item.product_id === change?.productId)?.version ?? 0;
+      const { items: latest } = await readInventoryAgain(identity);
+      return latest.find((item) => item.product_id === change?.productId)?.version ?? 0;
     },
   });
+  const undo = (item: StockChanged) => {
+    setUndone(null);
+    void send(item.version, async () => {
+      await undoOnce(identity, item);
+      setUndone({
+        text: `The change to ${item.name} was undone.`,
+        next: changes.at(-2)?.ledgerId,
+      });
+    });
+  };
+  const done = undone && undone.next === change?.ledgerId ? undone.text : null;
+  return { state, notice: notice?.text ?? null, change, done, undo, check: () => void check() };
 }
 
-export function UndoBanner({ identity }: { identity: string }) {
-  const change = useStockChanges(identity).at(-1);
-  const { state, notice, send, check } = useUndo(identity, change);
+interface Props {
+  identity: string;
+  items: InventoryItem[];
+}
+
+export function UndoBanner({ identity, items }: Props) {
+  const { state, notice, change, done, undo, check } = useUndo(identity, items);
   const busy = state === "checking" || state === "unchecked";
   const content = useRefocus(busy ? state : (change?.ledgerId ?? "none"));
-  if (!change && !notice && !busy) return null;
-  const undo = (item: StockChanged) => void send(item.version, () => undoOnce(identity, item));
+  if (state === "idle" && ![change, notice, done].some(Boolean)) return null;
   return (
     <div
       ref={content}
       tabIndex={-1}
       className="flex flex-col gap-gutter-sm rounded-md border border-outline bg-surface-subtle p-gutter-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
     >
+      {done ? (
+        <p role="status" className="text-label-lg">
+          {done}
+        </p>
+      ) : null}
       {busy ? (
-        <Checking state={state} what="stock" onCheck={() => void check()} />
+        <Checking state={state} what="stock" onCheck={check} />
       ) : (
-        <Offer notice={notice?.text} change={change} sending={state === "sending"} onUndo={undo} />
+        <Offer notice={notice} change={change} sending={state === "sending"} onUndo={undo} />
       )}
     </div>
   );

@@ -18,6 +18,7 @@ export interface StockChanged {
   ledgerId: string;
   productId: string;
   version: number;
+  name: string;
   text: string;
 }
 
@@ -61,7 +62,7 @@ function refreshProducts(identity: string): void {
 
 const changesKey = (identity: string) => storeKey(identity, "stock-changes");
 
-export function useStockChanges(identity: string): StockChanged[] {
+export function useUndoable(identity: string, items: InventoryItem[]): StockChanged[] {
   const { data } = useQuery<StockChanged[]>({
     queryKey: changesKey(identity),
     queryFn: () => [],
@@ -69,7 +70,9 @@ export function useStockChanges(identity: string): StockChanged[] {
     gcTime: Infinity,
     initialData: [],
   });
-  return data;
+  return data.filter(({ productId, version }) =>
+    items.some((item) => item.product_id === productId && item.version === version),
+  );
 }
 
 function editChanges(identity: string, edit: (changes: StockChanged[]) => StockChanged[]): void {
@@ -84,7 +87,7 @@ export async function saveStock(
   identity: string,
   item: InventoryItem,
   body: StockBody,
-  describe: (onHand: number) => string,
+  describe: (onHand: number) => Pick<StockChanged, "name" | "text">,
 ): Promise<void> {
   const { queryKey } = inventoryQuery(identity);
   const { product_id, variant_id } = item;
@@ -108,7 +111,7 @@ export async function saveStock(
     ledgerId: saved.ledger_entry_id,
     productId: product_id,
     version,
-    text: describe(on_hand),
+    ...describe(on_hand),
   };
   editChanges(identity, (changes) => [
     ...changes.filter(({ productId }) => productId !== product_id),
@@ -123,7 +126,7 @@ export async function undoStock(identity: string, change: StockChanged): Promise
     method: "POST",
     schema: editedRecord,
   });
-  forgetChange(identity, change.ledgerId);
   refreshProducts(identity);
   await readInventoryAgain(identity).catch(() => undefined);
+  forgetChange(identity, change.ledgerId);
 }
