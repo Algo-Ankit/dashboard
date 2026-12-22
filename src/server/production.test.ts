@@ -14,6 +14,7 @@ describe("production storefront configuration", () => {
     BACKEND_URL: "https://backend.example",
     BACKEND_ORIGIN: "https://dashboard.example",
     PUBLIC_ORIGIN: "https://dashboard.example",
+    TRUST_PROXY_HOPS: "1",
   };
 
   it("accepts an unset storefront template and a valid HTTPS template", () => {

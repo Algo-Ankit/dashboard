@@ -22,7 +22,7 @@ const orderDetail = z.object({
 
 const productDetail = z.object({
   id,
-  version: z.int().positive(),
+  version: z.int().nonnegative(),
   title: z.string(),
   categories: z.array(id),
   media: z.array(z.object({ url: z.url(), type: z.string() })),

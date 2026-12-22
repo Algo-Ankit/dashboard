@@ -24,7 +24,7 @@ const orderQuery = z.strictObject({
 });
 const refundQuery = z.strictObject({
   ...listFields,
-  include_resolved: z.enum(["true", "false"]).optional(),
+  include_resolved: z.literal("true").optional(),
 });
 const orderParam = z.object({ order_id: z.string().min(1) });
 const numberParam = z.object({ order_number: z.string().regex(/^\d{1,12}$/) });
@@ -74,17 +74,17 @@ type Action = Parameters<typeof actions.ship>[0];
 function registerOrderWrites(register: Register, auth: Auth, now: () => number): void {
   function action<Schema extends z.ZodType<{ expected_version: number }>>(
     method: "post" | "patch",
-    suffix: string,
+    rule: actions.Rule,
     schema: Schema,
     run: (context: Action, body: z.output<Schema>) => unknown,
   ): void {
-    register(method, `${orders}/:order_id/${suffix}`, (req, res) => {
+    register(method, `${orders}/:order_id/${rule}`, (req, res) => {
       const { shop, actor } = auth.scoped(req);
       parse(empty, req.query, "query");
       const { order_id } = parse(orderParam, req.params, "path");
       const order = fromMap(shop.orders, order_id, "ORDER_NOT_FOUND");
       const body = parse(schema, req.body, "body");
-      actions.version(order, body.expected_version);
+      actions.guard(order, rule, body.expected_version);
       res.json(run({ shop, order, actor, at: new Date(now()).toISOString() }, body));
     });
   }
@@ -128,15 +128,11 @@ export function mountOrders(register: Register, auth: Auth, now: () => number): 
     const { shop } = auth.scoped(req);
     const query = parse(refundQuery, req.query, "query");
     const list = Array.from(shop.refunds.values())
-      .map((item) =>
-        query.include_resolved === "true"
-          ? item
-          : {
-              ...item,
-              issues: item.issues.filter((issue) => issue.resolved_at === null),
-            },
+      .filter(
+        (item) =>
+          query.include_resolved === "true" ||
+          item.issues.some((issue) => issue.resolved_at === null),
       )
-      .filter((item) => item.issues.length > 0)
       .sort(
         (a, b) =>
           b.flagged_at.localeCompare(a.flagged_at) || b.checkout_id.localeCompare(a.checkout_id),

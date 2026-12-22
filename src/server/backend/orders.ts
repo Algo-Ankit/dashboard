@@ -1,25 +1,15 @@
 import { z } from "zod";
+import { orderDetailFields, orderRow } from "../../shared/api/orders.js";
 import { type createBackendClient, readList } from "./client.js";
 
 type Backend = ReturnType<typeof createBackendClient>;
-interface Scope {
+export interface Scope {
   sessionId: string;
   storeId: string;
 }
 
 const nullableString = z.string().nullable();
-const paymentStatus = z.enum(["paid", "refund_pending", "refunded"]);
-const listOrder = z.object({
-  order_id: z.string().min(1),
-  order_number: z.union([z.string(), z.int().nonnegative()]),
-  status: z.string(),
-  payment_status: paymentStatus,
-  fulfillment_status: z.enum(["unfulfilled", "shipped", "delivered", "cancelled"]),
-  total_paise: z.int().nonnegative(),
-  item_count: z.int().nonnegative(),
-  customer: z.object({ name: nullableString, phone: nullableString }),
-  created_at: z.iso.datetime(),
-});
+const listOrder = orderRow.extend({ status: z.string() });
 const issue = z.object({
   reason: z.string(),
   razorpay_payment_id: z.string(),
@@ -40,6 +30,7 @@ const refund = z.object({
   flagged_at: z.iso.datetime(),
   issues: z.array(issue),
 });
+const resolved = z.object({ checkout_id: z.string() });
 
 function list<Schema extends z.ZodType>(schema: Schema) {
   return z.object({ items: z.array(schema).max(50), next_cursor: z.string().min(1).nullable() });
@@ -48,41 +39,48 @@ function list<Schema extends z.ZodType>(schema: Schema) {
 const orderPage = list(listOrder);
 const refundPage = list(refund);
 
-function queryFor(cursor: string | null, fields: Record<string, string> = {}): URLSearchParams {
-  const query = new URLSearchParams({ limit: "50", ...fields });
+function queryFor(cursor: string | null, fields: Record<string, string>): URLSearchParams {
+  const query = new URLSearchParams(fields);
   if (cursor !== null) query.set("cursor", cursor);
   return query;
 }
 
 export function createOrderReader(backend: Backend) {
+  async function page(scope: Scope, fields: Record<string, string>, cursor: string | null) {
+    const query = queryFor(cursor, fields);
+    return (await backend({ path: "/admin/orders", query, schema: orderPage, scope })).body;
+  }
+
   return {
-    orders(scope: Scope, payment_status: z.output<typeof paymentStatus>) {
-      const fields: Record<string, string> = { payment_status };
-      if (payment_status === "paid") fields["fulfillment_status"] = "unfulfilled";
-      return readList(
-        async (cursor) =>
-          (
-            await backend({
-              path: "/admin/orders",
-              query: queryFor(cursor, fields),
-              schema: orderPage,
-              scope,
-            })
-          ).body,
-      );
+    page,
+    orders(scope: Scope, fields: Record<string, string>) {
+      return readList((cursor) => page(scope, { limit: "50", ...fields }, cursor));
     },
     refunds(scope: Scope) {
-      return readList(
-        async (cursor) =>
-          (
-            await backend({
-              path: "/admin/payments/needs-refund",
-              query: queryFor(cursor),
-              schema: refundPage,
-              scope,
-            })
-          ).body,
-      );
+      return readList(async (cursor) => {
+        const query = queryFor(cursor, { limit: "50" });
+        const path = "/admin/payments/needs-refund";
+        return (await backend({ path, query, schema: refundPage, scope })).body;
+      });
+    },
+    async detail(scope: Scope, orderId: string) {
+      const path = `/admin/orders/${orderId}`;
+      return (await backend({ path, schema: orderDetailFields, scope })).body;
+    },
+    async act(
+      scope: Scope,
+      orderId: string,
+      action: { method: "POST" | "PATCH"; name: string; body: unknown },
+    ) {
+      const { method, name, body } = action;
+      const path = `/admin/orders/${orderId}/${name}`;
+      return (await backend({ path, method, body, schema: orderDetailFields, scope })).body;
+    },
+    async resolve(scope: Scope, checkoutId: string, body: unknown): Promise<void> {
+      const path = `/admin/payments/needs-refund/${checkoutId}/resolve`;
+      await backend({ path, method: "POST", body, schema: resolved, scope });
     },
   };
 }
+
+export type OrderReader = ReturnType<typeof createOrderReader>;

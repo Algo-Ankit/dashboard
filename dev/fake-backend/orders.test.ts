@@ -113,6 +113,18 @@ describe("fake order and refund routes", () => {
     expect(order.parse(shipped.body).fulfillment_status).toBe("shipped");
     const duplicate = await user.write(`${path}/ship`).send(ship);
     expect(faults.parse(duplicate.body).error).toEqual({
+      code: "INVALID_TRANSITION",
+      details: {
+        status: "shipped",
+        fulfillment_status: "shipped",
+        payment_status: "paid",
+        version: before.version + 1,
+      },
+    });
+    const stale = await user
+      .write(`${path}/tracking`, "patch")
+      .send({ expected_version: before.version, awb_number: "NEW" });
+    expect(faults.parse(stale.body).error).toEqual({
       code: "VERSION_CONFLICT",
       details: { current_version: before.version + 1 },
     });
@@ -144,7 +156,7 @@ describe("fake order and refund routes", () => {
     expect(order.parse(cancelled.body).payment_status).toBe("refund_pending");
     expect(cancelled.body).toMatchObject({
       restock: [],
-      refund_issue: { reason: "order_cancelled" },
+      refund_issue: "recorded",
     });
     const refunded = await user
       .write(`${path}/mark-refunded`)
