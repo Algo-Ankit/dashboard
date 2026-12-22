@@ -94,3 +94,45 @@ it("keeps product reads and writes in the signed-in store", async () => {
   }
   expect(await owner.get(path)).toMatchObject({ body: { title: draft.title, version: 1 } });
 });
+
+it("round-trips text, numeric and boolean product attributes through the fake backend", async () => {
+  harness = await dashboardHarness();
+  const { owner } = harness;
+  const made = await owner.post("/products", {
+    ...draft,
+    attributes: [
+      { key: "material", value: "cotton" },
+      { key: "weight", value: 200, unit: "g" },
+      { key: "washable", value: false },
+    ],
+  });
+  expect(made.status).toBe(201);
+  const path = `/products/${created.parse(made.body).id}`;
+  expect(await owner.get(path)).toMatchObject({
+    status: 200,
+    body: {
+      attributes: [
+        { key: "material", value: "cotton", unit: null },
+        { key: "weight", value: 200, unit: "g" },
+        { key: "washable", value: false, unit: null },
+      ],
+    },
+  });
+  const edited = await owner.patch(path, {
+    expected_version: 1,
+    attributes: [
+      { key: "weight", value: 350, unit: "g" },
+      { key: "washable", value: true },
+    ],
+  });
+  expect(edited).toMatchObject({ status: 200, body: { version: 2 } });
+  expect(await owner.get(path)).toMatchObject({
+    status: 200,
+    body: {
+      attributes: [
+        { key: "weight", value: 350, unit: "g" },
+        { key: "washable", value: true, unit: null },
+      ],
+    },
+  });
+});

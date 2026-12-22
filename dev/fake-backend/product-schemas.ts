@@ -54,7 +54,11 @@ const fields = {
           .string()
           .max(50)
           .regex(/^[a-z][a-z0-9_]*$/),
-        value: z.string(),
+        value: z.union([
+          z.string().trim().min(1).max(200),
+          z.number().min(-1_000_000_000).max(1_000_000_000),
+          z.boolean(),
+        ]),
         unit: z.string().nullable().optional(),
       }),
     )
