@@ -6,7 +6,7 @@ export const FEATURES: Record<Screen, "on" | "off"> = {
   orders: "on",
   products: "off",
   categories: "off",
-  inventory: "off",
+  inventory: "on",
   shipping: "off",
   insights: "off",
 };

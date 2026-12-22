@@ -176,27 +176,31 @@ describe("backend client", () => {
     });
   });
 
-  it("stops reading an oversized answer, cancels it and does not retry", async () => {
-    const cancel = vi.fn();
-    const chunk = new Uint8Array(1_048_576).fill(32);
-    const fetcher = vi.fn<typeof fetch>().mockImplementation(() =>
-      Promise.resolve(
-        new Response(
-          new ReadableStream<Uint8Array>({
-            pull(controller) {
-              controller.enqueue(chunk);
-            },
-            cancel,
-          }),
+  it.each([200, 503])(
+    "stops reading an oversized %i answer, cancels it and does not retry",
+    async (status) => {
+      const cancel = vi.fn();
+      const chunk = new Uint8Array(1_048_576).fill(32);
+      const fetcher = vi.fn<typeof fetch>().mockImplementation(() =>
+        Promise.resolve(
+          new Response(
+            new ReadableStream<Uint8Array>({
+              pull(controller) {
+                controller.enqueue(chunk);
+              },
+              cancel,
+            }),
+            { status },
+          ),
         ),
-      ),
-    );
-    await expect(
-      createBackendClient(address, fetcher)({ path: "/admin/orders", schema: item }),
-    ).rejects.toMatchObject({ status: 502, code: "BACKEND_ERROR" });
-    expect(cancel).toHaveBeenCalledTimes(1);
-    expect(fetcher).toHaveBeenCalledTimes(1);
-  });
+      );
+      await expect(
+        createBackendClient(address, fetcher)({ path: "/admin/orders", schema: item }),
+      ).rejects.toMatchObject({ status: 502, code: "BACKEND_ERROR" });
+      expect(cancel).toHaveBeenCalledTimes(1);
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("reads forty completed pages, and rejects extra or repeated cursors", async () => {
     for (const length of [1, 40, 41]) {

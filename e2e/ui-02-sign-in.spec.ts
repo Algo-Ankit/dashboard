@@ -10,10 +10,10 @@ test("signs in at the address the seller asked for and survives refresh", async 
   await expect(page.getByLabel("Email")).toHaveAttribute("autocomplete", "username");
   await expect(page.getByLabel("Password")).toHaveAttribute("autocomplete", "current-password");
   await signIn(page);
-  await expect(page.getByRole("heading", { name: "Inventory", level: 1 })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Inventory list" })).toBeVisible();
   await expect(page).toHaveURL(/\/dashboard\/inventory$/);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Inventory", level: 1 })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Inventory list" })).toBeVisible();
 });
 
 test("does not store the password and ignores an outside return address", async ({ page }) => {

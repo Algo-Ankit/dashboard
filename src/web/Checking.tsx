@@ -1,9 +1,9 @@
-import { Button } from "../../components/index.js";
-import type { WriteState } from "./writeStore.js";
+import { Button } from "./components/index.js";
+import type { Job, WriteState } from "./writeStore.js";
 
 interface Props {
   state: WriteState;
-  what: "order" | "payment";
+  what: Job["what"];
   onCheck: () => void;
 }
 

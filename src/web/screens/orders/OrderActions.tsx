@@ -5,14 +5,14 @@ import type { OrderDetail } from "../../data/orders.js";
 import { useRefocus } from "../../useRefocus.js";
 import { useServerNow } from "../../useServerNow.js";
 import { CancelForm } from "./CancelForm.js";
-import { Checking } from "./Checking.js";
+import { Checking } from "../../Checking.js";
 import { Choices } from "./Choices.js";
 import { ConfirmStep } from "./ConfirmStep.js";
 import { stepVersion, type Pending, type Step } from "./steps.js";
 import { RefundForm } from "./RefundForm.js";
 import { TrackingForm } from "./TrackingForm.js";
 import { useOrderWrite } from "./useOrderWrite.js";
-import type { WriteState } from "./writeStore.js";
+import type { WriteState } from "../../writeStore.js";
 
 function useHeld(order: OrderDetail, receivedAt: number): string | null {
   const waiting = waitingText(order, useServerNow(order.server_time, receivedAt));
