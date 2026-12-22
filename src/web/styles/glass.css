@@ -41,3 +41,46 @@
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+
+.glass-nav {
+  background-color: var(--nav);
+  color: var(--on-nav);
+  border: 1px solid var(--nav-border);
+  border-radius: 24px;
+  box-shadow: var(--nav-glass-shadow);
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .glass-nav {
+    background-color: var(--nav-glass);
+    border-color: var(--nav-glass-border);
+    -webkit-backdrop-filter: blur(30px) saturate(140%);
+    backdrop-filter: blur(30px) saturate(140%);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass-nav {
+    background-color: var(--nav);
+    border-color: var(--nav-border);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+.glass-nav :focus-visible {
+  outline-color: var(--on-nav);
+}
+
+.nav-item {
+  border-radius: 14px;
+}
+
+.nav-item:hover {
+  background-color: var(--nav-border);
+}
+
+.nav-item[aria-current="page"] {
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
