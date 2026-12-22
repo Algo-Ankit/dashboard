@@ -263,6 +263,7 @@ describe("refunds tab", () => {
     });
     const stray = addOrder(HOUR, (order) => {
       order.shipping_address.phone_e164 = "+919000000009";
+      order.payment_details.mode = "test";
     });
     owner.shop.orders.delete(stray.order_id);
     const lists = [
@@ -285,6 +286,7 @@ describe("refunds tab", () => {
       phone: "+919000000009",
       amount_paise: stray.pricing.total_paise,
       reason: "late_payment",
+      mode: "test",
       detected_at: new Date(NOW - HOUR).toISOString(),
     });
     expect(answer.items[1]).toMatchObject({ kind: "order", order_id: pending.order_id });

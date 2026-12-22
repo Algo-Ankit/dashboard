@@ -1,6 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import type { Order } from "../dev/fake-backend/orders-data.ts";
+import { createRefund, type Order } from "../dev/fake-backend/orders-data.ts";
 import { schemes, viewports } from "./helpers.js";
 import { addOrder, expect, shopOf, signIn, test, type TestApp } from "./support/app.js";
 
@@ -227,4 +227,21 @@ for (const viewport of viewports) {
       });
     });
   }
+}
+
+for (const mode of ["test", "live"]) {
+  test(`a returned ${mode} payment says whether real money was taken`, async ({ page, app }) => {
+    const order = only(app, (stray) => {
+      stray.payment_details.mode = mode;
+    });
+    const shop = shopOf(app);
+    shop.orders.clear();
+    const refund = createRefund(order, "duplicate_payment", order.created_at, null);
+    shop.refunds.set(refund.checkout_id, refund);
+    await open(page, "?tab=refunds");
+    await expect(list(page)).toContainText("Paid twice");
+    await expect(list(page).getByText("This was a test payment")).toHaveCount(
+      mode === "test" ? 1 : 0,
+    );
+  });
 }

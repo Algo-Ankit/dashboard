@@ -47,6 +47,7 @@ const paymentItem = z.object({
   phone: z.string(),
   amount_paise: count,
   reason: z.string(),
+  mode: text,
   detected_at: instant,
 });
 

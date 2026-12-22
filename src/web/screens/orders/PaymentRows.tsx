@@ -9,6 +9,7 @@ import { useStoreIdentity } from "../../data/session.js";
 import { useRefocus } from "../../useRefocus.js";
 import { Checking } from "./Checking.js";
 import { textOf } from "./formText.js";
+import { TestPayment } from "./TestPayment.js";
 import { useWrite } from "./writeStore.js";
 
 function ResolveForm({ sending, onBack, onConfirm }: ResolveProps) {
@@ -113,6 +114,9 @@ export function PaymentCard({ payment }: { payment: PaymentRow }) {
       <span className="text-body-sm text-muted tabular-nums break-all">
         Payment ID: {payment.razorpay_payment_id} · {formatIstDateTime(payment.detected_at)}
       </span>
+      <div className="empty:hidden">
+        <TestPayment mode={payment.mode} />
+      </div>
       <div>
         <CopyButton label="Copy payment ID" value={payment.razorpay_payment_id} done="Copied." />
       </div>
