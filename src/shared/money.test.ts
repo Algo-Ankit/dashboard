@@ -46,6 +46,12 @@ describe("parseRupees", () => {
     expect(parseRupees(rupees)).toEqual({ ok: false, reason });
   });
 
+  it("rejects overlong rupee input before normalization", () => {
+    expect(parseRupees(`${"0".repeat(63)}1`)).toEqual({ ok: true, paise: 100 });
+    expect.soft(parseRupees(`${"0".repeat(64)}1`)).toEqual({ ok: false, reason: "too_long" });
+    expect.soft(parseRupees(`${" ".repeat(64)}1`)).toEqual({ ok: false, reason: "too_long" });
+  });
+
   it("recovers every generated in-range integer from its formatted rupee amount", () => {
     return fc.assert(
       fc.property(fc.integer({ min: 0, max: 100_000_000 }), (paise) => {
