@@ -20,7 +20,7 @@ const account = z.object({
   stores: z.array(store),
 });
 
-type Tenant = { email: string; store: z.output<typeof store> };
+type Tenant = { email: string; adminId: string; store: z.output<typeof store> };
 type Cached = { expires: number; lookup: Promise<Tenant> };
 type Backend = ReturnType<typeof createBackendClient>;
 
@@ -57,7 +57,7 @@ function createTenantCache(backend: Backend, now: () => number) {
       scope: { sessionId },
       schema: account,
     });
-    return { email: body.admin.email, store: storeFor(body.stores) };
+    return { email: body.admin.email, adminId: body.admin.id, store: storeFor(body.stores) };
   };
 
   function tenant(sessionId: string): Promise<Tenant> {

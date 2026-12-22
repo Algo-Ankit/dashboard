@@ -56,6 +56,7 @@ export function createFakeBackend(options: FakeOptions = {}) {
   app.use(sendError);
   return {
     app,
+    state,
     setMode: (value: Mode): void => {
       mode = value;
     },

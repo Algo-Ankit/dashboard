@@ -175,7 +175,7 @@ export function seedOrder(
       key_id: null,
     },
     checkout_id: uid(),
-    version: 1,
+    version: 0,
     tracking: null,
     shipped_at: null,
     delivered_at: null,
