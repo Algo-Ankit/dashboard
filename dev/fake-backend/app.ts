@@ -5,6 +5,7 @@ import { mountCategories } from "./categories.ts";
 import { FakeError, notFound, registerRoutes, sendError } from "./http.ts";
 import { mountOrders } from "./orders.ts";
 import { mountProducts } from "./products.ts";
+import { mountShipping } from "./shipping.ts";
 import { createState } from "./state.ts";
 
 type Mode = "normal" | "slow" | "down" | "nonsense";
@@ -48,6 +49,7 @@ export function createFakeBackend(options: FakeOptions = {}) {
   mountOrders(register, auth, now);
   mountProducts(register, auth, state);
   mountCategories(register, auth, state);
+  mountShipping(register, auth);
   app.use(notFound);
   app.use(sendError);
   return {

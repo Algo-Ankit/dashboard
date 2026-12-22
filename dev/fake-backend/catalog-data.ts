@@ -54,6 +54,11 @@ export interface LedgerEntry {
   undone: boolean;
 }
 
+export interface Shipping {
+  flat_rate_paise: number;
+  free_above_paise: number | null;
+}
+
 export function sampleProduct(id: string, at: string): Product {
   return {
     id,

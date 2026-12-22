@@ -210,3 +210,27 @@ describe("fake catalog", () => {
     });
   });
 });
+
+describe("fake delivery charge", () => {
+  it("returns an unset charge, validates the rates and returns the last saved settings", async () => {
+    const { read, write } = await open();
+    const url = "/admin/settings/shipping";
+    expect((await read(url)).body).toEqual({ shipping: null });
+    for (const data of [
+      { flat_rate_paise: -1, free_above_paise: null },
+      { flat_rate_paise: 1_000_001, free_above_paise: null },
+      { flat_rate_paise: 0, free_above_paise: 0 },
+      { flat_rate_paise: 0, free_above_paise: 100_000_001 },
+      { flat_rate_paise: 0, free_above_paise: null, unknown: true },
+    ]) {
+      expect((await write("put", url).send(data)).status).toBe(400);
+    }
+    const first = { flat_rate_paise: 1_000_000, free_above_paise: 100_000_000 };
+    const saved = await write("put", url).send(first);
+    expect(saved.status).toBe(200);
+    expect(saved.body).toEqual({ shipping: first });
+    const second = { flat_rate_paise: 0, free_above_paise: null };
+    expect((await write("put", url).send(second)).body).toEqual({ shipping: second });
+    expect((await read(url)).body).toEqual({ shipping: second });
+  });
+});
