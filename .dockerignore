@@ -1,0 +1,11 @@
+node_modules
+dist
+design
+docs
+.git
+.agent
+.claude
+.github
+playwright-report
+test-results
+*.zip

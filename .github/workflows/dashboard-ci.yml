@@ -1,0 +1,46 @@
+name: Dashboard CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+  push:
+    branches: [main, "codex/checked/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dashboard-checks:
+    name: Dashboard checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CI: "true"
+      PW_CHANNEL: chromium
+      VITEST_MAX_WORKERS: "2"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          cache: npm
+
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint -- --max-warnings 0
+      - run: npm run typecheck
+      - run: npx --no-install eslint -c eslint.complexity.config.mjs . --max-warnings 0
+      - run: npx --no-install depcruise src --config .dependency-cruiser.mjs
+      - run: npx --no-install knip
+      - run: git ls-files -z | xargs -0 -n 100 npx --no-install secretlint --no-color
+      - run: npm audit --audit-level=high
+      - run: npm test
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: npm run test:e2e -- --workers=2

@@ -1,0 +1,77 @@
+.fabric {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background-color: var(--background);
+}
+
+.fabric__image {
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  opacity: var(--fabric-opacity);
+  transform: scale(1.18);
+}
+
+.fabric__wash {
+  position: absolute;
+  inset: 0;
+  background-color: var(--background);
+  opacity: var(--fabric-wash);
+}
+
+:root[data-theme="light"] .fabric__image {
+  background-image: url("../assets/fabric/fabric-light-1376.webp");
+  background-image: image-set(
+    url("../assets/fabric/fabric-light-1376.avif") type("image/avif"),
+    url("../assets/fabric/fabric-light-1376.webp") type("image/webp")
+  );
+}
+
+:root[data-theme="dark"] .fabric__image {
+  background-image: url("../assets/fabric/fabric-dark-1376.webp");
+  background-image: image-set(
+    url("../assets/fabric/fabric-dark-1376.avif") type("image/avif"),
+    url("../assets/fabric/fabric-dark-1376.webp") type("image/webp")
+  );
+}
+
+@media (max-width: 1100px) {
+  :root[data-theme="light"] .fabric__image {
+    background-image: url("../assets/fabric/fabric-light-1024.webp");
+    background-image: image-set(
+      url("../assets/fabric/fabric-light-1024.avif") type("image/avif"),
+      url("../assets/fabric/fabric-light-1024.webp") type("image/webp")
+    );
+  }
+
+  :root[data-theme="dark"] .fabric__image {
+    background-image: url("../assets/fabric/fabric-dark-1024.webp");
+    background-image: image-set(
+      url("../assets/fabric/fabric-dark-1024.avif") type("image/avif"),
+      url("../assets/fabric/fabric-dark-1024.webp") type("image/webp")
+    );
+  }
+}
+
+@media (max-width: 640px) and (max-resolution: 1.99dppx) {
+  :root[data-theme="light"] .fabric__image {
+    background-image: url("../assets/fabric/fabric-light-640.webp");
+    background-image: image-set(
+      url("../assets/fabric/fabric-light-640.avif") type("image/avif"),
+      url("../assets/fabric/fabric-light-640.webp") type("image/webp")
+    );
+  }
+
+  :root[data-theme="dark"] .fabric__image {
+    background-image: url("../assets/fabric/fabric-dark-640.webp");
+    background-image: image-set(
+      url("../assets/fabric/fabric-dark-640.avif") type("image/avif"),
+      url("../assets/fabric/fabric-dark-640.webp") type("image/webp")
+    );
+  }
+}
