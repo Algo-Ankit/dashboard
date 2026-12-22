@@ -2,7 +2,10 @@ import { expect, test } from "@playwright/test";
 import { blockStorage, openPreview, PREVIEW_URL } from "./helpers.js";
 
 test.describe("network", () => {
-  test("makes no request to another site and breaks no security rule", async ({ page }) => {
+  test("makes no request to another site and breaks no security rule", async ({
+    page,
+    baseURL,
+  }) => {
     const hosts = new Set<string>();
     const problems: string[] = [];
     page.on("request", (request) => hosts.add(new URL(request.url()).host));
@@ -13,7 +16,7 @@ test.describe("network", () => {
     await openPreview(page);
     await page.getByRole("radio", { name: "Dark" }).check();
     await page.waitForLoadState("networkidle");
-    expect([...hosts]).toEqual(["127.0.0.1:4173"]);
+    expect([...hosts]).toEqual([new URL(baseURL ?? "").host]);
     expect(problems).toEqual([]);
   });
 
