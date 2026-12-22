@@ -8,16 +8,13 @@ import {
   type SalesSources,
   unitsFor,
   unitTotals,
+  variantKey,
 } from "../backend/catalog-sales.js";
 import { backendError } from "../backend/client.js";
 import type { SignedIn } from "./order-routes.js";
 import type { Route } from "./route.js";
 
 type Item = z.output<typeof inventoryAnswer>["items"][number];
-
-function variantKey({ product_id, variant_id }: { product_id: string; variant_id: string }) {
-  return JSON.stringify([product_id, variant_id]);
-}
 
 export function daysLeft(item: Pick<Item, "available" | "units_7d">): number {
   if (item.units_7d === null || item.units_7d === 0) return Infinity;

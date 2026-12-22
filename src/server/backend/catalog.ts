@@ -17,6 +17,7 @@ function enrich(product: ProductRow, cached: ProductMetadata) {
   const variants = new Map(cached.variants.map((variant) => [variant.variant_id, variant]));
   return {
     ...product,
+    created_at: cached.created_at,
     image_url: cached.image_url,
     category_ids: cached.category_ids,
     variants: product.variants.map((variant) => {

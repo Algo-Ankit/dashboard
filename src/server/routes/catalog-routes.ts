@@ -10,6 +10,7 @@ import {
 import { backendError, type createBackendClient } from "../backend/client.js";
 import { categoryRoutes } from "./category-routes.js";
 import { homeRoute } from "./home.js";
+import { insightsRoute } from "./insights.js";
 import { inventoryRoute } from "./inventory.js";
 import type { SignedIn } from "./order-routes.js";
 import { productRoutes } from "./product-routes.js";
@@ -72,5 +73,6 @@ export function catalogRoutes(
     stockRoute(backend, signedIn),
     inventoryRoute(catalog, sales, signedIn),
     homeRoute(backend, catalog, sales, signedIn),
+    insightsRoute(catalog, sales, signedIn),
   ];
 }

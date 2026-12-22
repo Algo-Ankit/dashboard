@@ -89,3 +89,7 @@ export function unitTotals(
 export function unitsFor(totals: Map<string, number> | null, key: string): number | null {
   return totals === null ? null : (totals.get(key) ?? 0);
 }
+
+export function variantKey({ product_id, variant_id }: { product_id: string; variant_id: string }) {
+  return JSON.stringify([product_id, variant_id]);
+}
