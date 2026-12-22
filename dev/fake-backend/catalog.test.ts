@@ -39,6 +39,71 @@ async function open(email = "first@fake.test") {
 }
 
 describe("fake catalog", () => {
+  it.each([
+    [
+      "a 101-character variant title",
+      { variants: [{ ...sampleVariant(), title: "a".repeat(101) }] },
+    ],
+    ["a null create SKU", { variants: [{ ...sampleVariant(), sku: null }] }],
+    ["a null attribute unit", { attributes: [{ key: "weight", value: 200, unit: null }] }],
+    [
+      "a 21-character attribute unit",
+      { attributes: [{ key: "weight", value: 200, unit: "a".repeat(21) }] },
+    ],
+    [
+      "null media alt text",
+      { media: [{ url: "https://example.test/coaster.png", alt_text: null }] },
+    ],
+    [
+      "201-character media alt text",
+      { media: [{ url: "https://example.test/coaster.png", alt_text: "a".repeat(201) }] },
+    ],
+  ])("rejects %s when creating a product", async (_field, change) => {
+    const { write } = await open();
+    const result = await write("post", products).send({
+      title: "Coaster",
+      variants: [sampleVariant()],
+      ...change,
+    });
+    expect(result.status).toBe(400);
+    expect(fault.parse(result.body).error.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("limits variant upsert titles to 100 characters and accepts a null upsert SKU", async () => {
+    const { read, write } = await open();
+    const product = z
+      .object({ id: z.string() })
+      .parse(productList.parse((await read(products)).body).items[0]);
+    const path = `${products}/${product.id}/variants/natural`;
+    const body = {
+      sku: null,
+      title: "a".repeat(100),
+      options: {},
+      price_paise: 10001,
+      compare_at_price_paise: null,
+      is_active: true,
+      expected_version: 1,
+    };
+    const invalid = await write("put", path).send({ ...body, title: `${body.title}a` });
+    expect(invalid.status).toBe(400);
+    expect(fault.parse(invalid.body).error.code).toBe("VALIDATION_ERROR");
+    const saved = await write("put", path).send(body);
+    expect(saved).toMatchObject({ status: 200, body: { version: 2 } });
+  });
+
+  it("rejects a zero stock delta at the current product version", async () => {
+    const { read, write } = await open();
+    const product = z
+      .object({ id: z.string() })
+      .parse(productList.parse((await read(products)).body).items[0]);
+    const path = `${products}/${product.id}/variants/natural/stock`;
+    const result = await write("patch", path).send({ expected_version: 1, delta: 0 });
+    expect(result.status).toBe(400);
+    expect(fault.parse(result.body).error.code).toBe("VALIDATION_ERROR");
+    const detail = await read(`${products}/${product.id}`);
+    expect(detail.body).toMatchObject({ version: 1, variants: [{ inventory: { on_hand: 12 } }] });
+  });
+
   it("accepts zero-byte JSON for archive and rejects a nonempty JSON object", async () => {
     const { read, write } = await open();
     const { items } = productList.parse((await read(products)).body);
