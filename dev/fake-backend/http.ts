@@ -1,4 +1,5 @@
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
+import type { IncomingMessage } from "node:http";
 import { z } from "zod";
 
 export class FakeError extends Error {
@@ -21,9 +22,19 @@ export const listFields = {
 };
 type Method = "get" | "post" | "patch" | "put" | "delete";
 type Handler = (req: Request, res: Response) => void | Promise<void>;
+const jsonBodies = new WeakSet<IncomingMessage>();
+
+export function hasBody(req: Request): boolean {
+  return jsonBodies.has(req);
+}
 
 export function registerRoutes(app: Express, origin: string) {
-  const parser = express.json({ limit: 65_536 });
+  const parser = express.json({
+    limit: 65_536,
+    verify(req, _res, bytes) {
+      if (bytes.length > 0) jsonBodies.add(req);
+    },
+  });
   return (method: Method, path: string, handle: Handler) => {
     if (method === "get") {
       app.get(path, handle);

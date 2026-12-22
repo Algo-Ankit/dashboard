@@ -39,6 +39,16 @@ async function open(email = "first@fake.test") {
 }
 
 describe("fake catalog", () => {
+  it("accepts zero-byte JSON for archive and rejects a nonempty JSON object", async () => {
+    const { read, write } = await open();
+    const { items } = productList.parse((await read(products)).body);
+    const url = `${products}/${items[0]?.id ?? ""}?expected_version=1`;
+    const rejected = await write("delete", url).send({});
+    expect(rejected.status).toBe(400);
+    expect(fault.parse(rejected.body).error.code).toBe("VALIDATION_ERROR");
+    expect((await write("delete", url).set("Content-Length", "0")).status).toBe(200);
+  });
+
   it("lists archived products when no status is requested", async () => {
     const { read, write } = await open();
     const item = created.parse(

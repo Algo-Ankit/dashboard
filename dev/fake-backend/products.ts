@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Auth } from "./auth.ts";
 import type { Product } from "./catalog-data.ts";
 import { ref, undo } from "./catalog-helpers.ts";
-import { FakeError, empty, fromMap, paginate, parse, type Register } from "./http.ts";
+import { FakeError, empty, fromMap, hasBody, paginate, parse, type Register } from "./http.ts";
 import * as actions from "./product-actions.ts";
 import * as body from "./product-schemas.ts";
 import type { State } from "./state.ts";
@@ -64,7 +64,7 @@ function mountWrites(register: Register, auth: Auth, state: State): void {
   });
   register("delete", `${route}/:id`, (req, res) => {
     const { shop } = auth.scoped(req, true);
-    if (req.body !== undefined)
+    if (hasBody(req))
       throw new FakeError(400, "VALIDATION_ERROR", {
         issues: [{ path: "body", message: "Archive takes no body" }],
       });
