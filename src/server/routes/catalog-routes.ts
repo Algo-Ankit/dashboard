@@ -26,14 +26,15 @@ function listing(catalog: CatalogReader, sales: SalesSources, signedIn: SignedIn
       for (const [key, value] of Object.entries(productListQuery.parse(req.query))) {
         if (value !== undefined) query.set(key, value);
       }
-      const page = await catalog.page(scope, query);
-      const { items, remaining } = await catalog.details(scope, page.items);
+      const { items, remaining, snapshot } = await catalog.details(scope, () =>
+        catalog.page(scope, query),
+      );
       const ids = items.length === 0 ? [] : await recentOrderIds(sales, scope, sales.now());
       const lines = await salesLines(sales, scope, [ids], remaining);
       const totals = unitTotals(ids, lines, (line) => line.product_id);
       const answer = productListAnswer.safeParse({
         items: items.map((item) => ({ ...item, units_7d: unitsFor(totals, item.id) })),
-        next_cursor: page.next_cursor,
+        next_cursor: snapshot.next_cursor,
       });
       if (!answer.success) throw backendError();
       res.json(answer.data);

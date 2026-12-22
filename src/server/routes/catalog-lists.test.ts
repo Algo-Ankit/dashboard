@@ -14,8 +14,8 @@ afterEach(async () => {
   await harness.close();
 });
 
-async function catalog() {
-  harness = await dashboardHarness();
+async function catalog(options: Parameters<typeof dashboardHarness>[0] = {}) {
+  harness = await dashboardHarness(options);
   harness.reset();
   const { owner } = harness;
   const product = owner.shop.products.values().next().value;
@@ -108,6 +108,82 @@ it("reads product metadata once for a version and refreshes stock after a same-v
   expect(
     harness.requested().filter((path) => path === `/admin/products/${product.id}`),
   ).toHaveLength(2);
+});
+
+it.each(["/products", "/inventory"])(
+  "refreshes %s when catalogue metadata moves ahead of the list",
+  async (path) => {
+    const { owner, product } = await catalog({
+      intercept: (url) => {
+        if (!url.pathname.startsWith("/admin/products")) return undefined;
+        if (url.pathname === `/admin/products/${product.id}` && product.version === 1) {
+          const variant = product.variants[0];
+          if (variant === undefined) throw new Error("Missing fake variant");
+          product.version = 2;
+          variant.title = "Edited between reads";
+        }
+        if (url.pathname === "/admin/products" && product.version === 2) {
+          const variant = product.variants[0];
+          if (variant === undefined) throw new Error("Missing fake variant");
+          variant.inventory.on_hand = 10;
+          variant.inventory.available = 8;
+        }
+        return undefined;
+      },
+    });
+    const stock = { on_hand: 10, reserved: 2, available: 8 };
+    const row =
+      path === "/products"
+        ? { version: 2, variants: [{ title: "Edited between reads", ...stock }] }
+        : { version: 2, variant_title: "Edited between reads", ...stock };
+    expect(await owner.get(path)).toMatchObject({ status: 200, body: { items: [row] } });
+    expect(harness.requested().filter((url) => url.startsWith("/admin/products"))).toEqual([
+      "/admin/products",
+      `/admin/products/${product.id}`,
+      "/admin/products",
+    ]);
+  },
+);
+
+it("stops refreshing inventory after one retry while catalogue versions keep changing", async () => {
+  const { owner, product } = await catalog({
+    intercept: (url) => {
+      if (!url.pathname.startsWith("/admin/products")) return undefined;
+      if (url.pathname === `/admin/products/${product.id}`) product.version += 2;
+      if (url.pathname === "/admin/products" && product.version > 1) product.version += 1;
+      return undefined;
+    },
+  });
+  const result = await owner.get("/inventory");
+  expect(result.status).toBe(502);
+  expect(errorEnvelope.parse(result.body).error.code).toBe("BACKEND_ERROR");
+  expect(harness.requested().filter((url) => url.startsWith("/admin/products"))).toEqual([
+    "/admin/products",
+    `/admin/products/${product.id}`,
+    "/admin/products",
+    `/admin/products/${product.id}`,
+  ]);
+});
+
+it("shares the 300-detail budget between both inventory snapshots and sales", async () => {
+  const { owner, product } = await catalog({
+    intercept: (url) => {
+      if (!url.pathname.startsWith("/admin/products")) return undefined;
+      if (url.pathname === `/admin/products/${product.id}` && product.version === 1) {
+        product.version = 2;
+      }
+      if (url.pathname === "/admin/products" && product.version === 2) product.version = 3;
+      return undefined;
+    },
+  });
+  for (let index = 0; index < 299; index += 1) harness.addOrder(HOUR);
+  expect(await owner.get("/inventory")).toMatchObject({
+    status: 200,
+    body: { items: [{ version: 3, units_7d: null, sold_not_packed: null }] },
+  });
+  const requests = harness.requested();
+  expect(requests.filter((url) => /\/admin\/products\/[^/]+$/.test(url))).toHaveLength(2);
+  expect(requests.filter((url) => /\/admin\/orders\/[^/]+$/.test(url))).toHaveLength(298);
 });
 
 it("counts drafts and non-archived products and rejects a catalogue above 2,000 rows", async () => {

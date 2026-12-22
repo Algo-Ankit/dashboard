@@ -41,8 +41,9 @@ export function inventoryRoute(
     async handle(req, res) {
       const { scope } = await signedIn(req);
       const now = sales.now();
-      const rows = (await catalog.all(scope)).filter(({ status }) => status !== "archived");
-      const { items: products, remaining } = await catalog.details(scope, rows);
+      const { items: products, remaining } = await catalog.details(scope, async () => ({
+        items: (await catalog.all(scope)).filter(({ status }) => status !== "archived"),
+      }));
       const [pending, recent] =
         products.length === 0
           ? [[], []]
