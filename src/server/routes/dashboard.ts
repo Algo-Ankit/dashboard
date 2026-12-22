@@ -2,9 +2,11 @@ import express, { type Request, type RequestHandler, type Response, type Router 
 import { z } from "zod";
 import { signInBody } from "../../shared/api/session.js";
 import { ApiError, createBackendClient } from "../backend/client.js";
+import { createOrderReader } from "../backend/orders.js";
 import type { ServerConfig } from "../config.js";
 import { createSignInLimiter } from "../session/limit.js";
 import { browserToken, createSessions, requireToken } from "../session/session.js";
+import { ordersSummary } from "./orders-summary.js";
 
 type Handler = (req: Request, res: Response) => Promise<void>;
 type Route = {
@@ -117,9 +119,10 @@ function stdout(line: string): void {
   process.stdout.write(`${line}\n`);
 }
 
-export function createDashboardRoutes(config: ServerConfig, dependencies: Dependencies): Router {
-  const { now = Date.now, fetcher = fetch, log = stdout } = dependencies;
+function routeTable(config: ServerConfig, dependencies: Dependencies): Route[] {
+  const { now = Date.now, fetcher = fetch } = dependencies;
   const backend = createBackendClient(config, fetcher);
+  const orders = createOrderReader(backend);
   const sessions = createSessions(backend, now, config.storefrontUrlTemplate);
   const checkSignIn = createSignInLimiter(now);
   const cookie = config.production ? "__Host-dashboard" : "dashboard";
@@ -130,40 +133,49 @@ export function createDashboardRoutes(config: ServerConfig, dependencies: Depend
     path: "/",
   } as const;
   const token = (req: Request) => browserToken(req.get("Cookie"), cookie);
+  return [
+    {
+      method: "post",
+      path: "/session",
+      async handle(req, res) {
+        checkSignIn(req.ip ?? req.socket.remoteAddress ?? "unknown");
+        const result = await sessions.login(signInBody.parse(req.body));
+        res.cookie(cookie, result.sessionId, cookieOptions).status(200).json(result.body);
+      },
+    },
+    {
+      method: "get",
+      path: "/session",
+      async handle(req, res) {
+        res.json(sessions.answer(await sessions.tenant(requireToken(token(req)))));
+      },
+    },
+    {
+      method: "delete",
+      path: "/session",
+      async handle(req, res) {
+        empty.parse(req.body ?? {});
+        const sessionId = token(req);
+        if (sessionId !== undefined) await sessions.logout(sessionId);
+        res.clearCookie(cookie, cookieOptions).status(204).end();
+      },
+    },
+    {
+      method: "get",
+      path: "/orders/summary",
+      async handle(req, res) {
+        const sessionId = requireToken(token(req));
+        const { store } = await sessions.tenant(sessionId);
+        res.json(await ordersSummary(orders, { sessionId, storeId: store.id }, now));
+      },
+    },
+  ];
+}
+
+export function createDashboardRoutes(config: ServerConfig, dependencies: Dependencies): Router {
   const router = express.Router({ caseSensitive: true, strict: true });
-  router.use(audit(log));
-  mount(
-    router,
-    [
-      {
-        method: "post",
-        path: "/session",
-        async handle(req, res) {
-          checkSignIn(req.ip ?? req.socket.remoteAddress ?? "unknown");
-          const result = await sessions.login(signInBody.parse(req.body));
-          res.cookie(cookie, result.sessionId, cookieOptions).status(200).json(result.body);
-        },
-      },
-      {
-        method: "get",
-        path: "/session",
-        async handle(req, res) {
-          res.json(sessions.answer(await sessions.tenant(requireToken(token(req)))));
-        },
-      },
-      {
-        method: "delete",
-        path: "/session",
-        async handle(req, res) {
-          empty.parse(req.body ?? {});
-          const sessionId = token(req);
-          if (sessionId !== undefined) await sessions.logout(sessionId);
-          res.clearCookie(cookie, cookieOptions).status(204).end();
-        },
-      },
-    ],
-    config.publicOrigin,
-  );
+  router.use(audit(dependencies.log ?? stdout));
+  mount(router, routeTable(config, dependencies), config.publicOrigin);
   router.use((_req, _res, next) => {
     next(missing());
   });
