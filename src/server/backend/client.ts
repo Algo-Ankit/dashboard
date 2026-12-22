@@ -41,7 +41,7 @@ export class ApiError extends Error {
   }
 }
 
-function backendError(): ApiError {
+export function backendError(): ApiError {
   return new ApiError(502, {
     code: "BACKEND_ERROR",
     message: "Backend request failed",

@@ -1,12 +1,16 @@
 import path from "node:path";
 import express, { type Express, type Response } from "express";
 import { BASE_PATH, HEALTH_PATH, PREVIEW_PATH } from "../shared/paths.js";
+import { loadConfig, type ServerConfig } from "./config.js";
+import { createDashboardRoutes } from "./routes/dashboard.js";
 import { securityHeaders } from "./security.js";
 
-export interface AppOptions {
+export interface AppOptions extends Partial<ServerConfig> {
   webRoot: string;
   previewEnabled: boolean;
-  trustProxyHops?: number;
+  fetcher?: typeof fetch;
+  now?: () => number;
+  log?: (line: string) => void;
 }
 
 const ONE_YEAR_SECONDS = 31_536_000;
@@ -27,11 +31,13 @@ function cacheControlFor(filePath: string): string {
     : "no-cache";
 }
 
-export function createApp({ webRoot, previewEnabled, trustProxyHops = 0 }: AppOptions): Express {
+export function createApp(options: AppOptions): Express {
+  const { webRoot, previewEnabled, trustProxyHops = 0 } = options;
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", trustProxyHops);
   app.use(securityHeaders);
+  app.use("/api/dashboard", createDashboardRoutes({ ...loadConfig({}), ...options }, options));
 
   app.get(HEALTH_PATH, (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
