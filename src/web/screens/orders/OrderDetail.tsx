@@ -4,6 +4,7 @@ import { Button, Card, ErrorState, LoadingState, Tag } from "../../components/in
 import { useOrderDetail, type OrderDetail as Order } from "../../data/orders.js";
 import { failureCode } from "../../data/request.js";
 import { useServerNow } from "../../useServerNow.js";
+import { OrderActions } from "./OrderActions.js";
 import { Customer, History, Items, Money, Shipment } from "./DetailSections.js";
 
 function WaitingTag({ order, receivedAt }: { order: Order; receivedAt: number }) {
@@ -38,7 +39,7 @@ export function OrderDetail({ identity, orderId }: { identity: string; orderId: 
   const label = data ? `Order ${orderNumber(data.order_number)}` : "Order";
 
   return (
-    <div ref={reveal} className="w-full max-w-3xl scroll-mb-28">
+    <div ref={reveal} className="flex w-full max-w-3xl scroll-mb-28 flex-col gap-gutter-lg">
       <Card as="section" aria-label={label} className="flex flex-col gap-gutter-lg p-gutter-xl">
         <div className="flex flex-wrap items-center justify-between gap-gutter-md">
           {data ? (
@@ -72,6 +73,7 @@ export function OrderDetail({ identity, orderId }: { identity: string; orderId: 
         ) : null}
         {!data && !error ? <LoadingState label="Loading the order" /> : null}
       </Card>
+      {data ? <OrderActions identity={identity} order={data} receivedAt={dataUpdatedAt} /> : null}
     </div>
   );
 }
