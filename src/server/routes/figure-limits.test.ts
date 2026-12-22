@@ -116,6 +116,61 @@ it("shares one minute of backend attempts between Home and Insights", async () =
   expect(insightsAnswer.parse(warmed.body).products?.[0]?.units).toBe(1_000);
 }, 20_000);
 
+it.each([
+  { pending: 1, slots: 2 },
+  { pending: 51, slots: 3 },
+])(
+  "loads required Home figures for $pending pending orders with only $slots reads available",
+  async ({ pending, slots }) => {
+    let now = NOW;
+    let attempts = 0;
+    let warming = false;
+    harness = await dashboardHarness({
+      now: () => now,
+      intercept(url) {
+        if (warming && url.pathname !== "/admin/auth/me" && ++attempts === slots) now = NOW + 1;
+        return undefined;
+      },
+    });
+    harness.reset();
+    for (let index = 0; index < 1_000; index += 1) {
+      harness.addOrder(HOUR + index * MINUTE, (order) => {
+        order.fulfillment_status = "delivered";
+      });
+    }
+    const { owner } = harness;
+    warming = true;
+    expect((await owner.get("/home")).status).toBe(200);
+    expect((await owner.get("/insights?range=7d")).status).toBe(200);
+    warming = false;
+    expect(attempts).toBe(550);
+
+    now = NOW + MINUTE;
+    for (let index = 0; index < pending; index += 1) harness.addOrder(HOUR + index);
+    const before = harness.requested().length;
+    const response = await owner.get("/home");
+    expect(response.status).toBe(200);
+    expect(homeAnswer.parse(response.body)).toMatchObject({
+      to_pack: { count: pending, value_paise: 54_900 * pending, late_count: 0 },
+      delivery_charge_missing: true,
+      on_the_way: { parcels: null },
+      today: { orders: null, sales_paise: null, same_time_yesterday_paise: null },
+      last_7_days: { sales_paise: null, previous_paise: null },
+      running_out: null,
+      pack_first: null,
+      best_sellers: null,
+    });
+    const reads = harness
+      .requested()
+      .slice(before)
+      .filter((path) => path !== "/admin/auth/me");
+    expect(reads).toHaveLength(slots);
+    expect(reads).toContain("/admin/settings/shipping");
+    expect(reads.filter((path) => path === "/admin/orders")).toHaveLength(slots - 1);
+  },
+  20_000,
+);
+
 it("returns independent sales after two stale catalogue snapshots and completes on retry", async () => {
   let changes = 0;
   const update = { product: undefined as ReturnType<Harness["owner"]["shop"]["products"]["get"]> };

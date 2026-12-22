@@ -87,14 +87,16 @@ export function homeRoute(
 ): Route {
   const { reader } = sources;
   async function home(scope: Scope, now: number) {
-    const [pending, shipped, today, yesterday, week, previous, shipping] = await Promise.all([
+    const [pending, shipping] = await Promise.all([
       pendingOrders(reader, scope),
+      currentShipping(backend, scope),
+    ]);
+    const [shipped, today, yesterday, week, previous] = await Promise.all([
       completeList(() => reader.orders(scope, { fulfillment_status: "shipped" })),
       datedOrders(reader, scope, now),
       datedOrders(reader, scope, now, { endDayOffset: -1 }),
       datedOrders(reader, scope, now, { days: 7 }),
       datedOrders(reader, scope, now, { days: 7, endDayOffset: -7 }),
-      currentShipping(backend, scope),
     ]);
     const ready = readyToPack(pending, now);
     const first = firstOrders(ready);
