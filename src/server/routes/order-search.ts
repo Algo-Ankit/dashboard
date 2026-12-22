@@ -5,12 +5,11 @@ import { ApiError } from "../backend/client.js";
 import type { createDetailMemory } from "../backend/detail-memory.js";
 import { loadDetails } from "../backend/details.js";
 import type { OrderReader, Scope } from "../backend/orders.js";
-import { openPayments } from "./open-payments.js";
 import { pageAfter } from "./order-pages.js";
+import { refundEntries, type RefundPayment } from "./refund-entries.js";
 
 type Search = z.output<typeof orderSearchBody>;
 type Order = Awaited<ReturnType<OrderReader["page"]>>["items"][number];
-type Payment = ReturnType<typeof openPayments>[number];
 type Filter = { phone?: string; q?: string };
 
 export interface OrderSources {
@@ -53,18 +52,11 @@ async function refunds(reader: OrderReader, scope: Scope, search: Search, filter
     reader.orders(scope, { payment_status: "refund_pending", ...filter }),
     filter.q === undefined ? reader.refunds(scope) : [],
   ]);
-  const payments = openPayments(checkouts)
-    .filter((payment) => filter.phone === undefined || payment.phone.endsWith(filter.phone))
-    .map((payment) => ({
-      at: payment.detected_at,
-      id: `${payment.checkout_id}:${payment.razorpay_payment_id}`,
-      item: payment,
-    }));
-  const entries = orders.map((order) => ({
-    ...orderEntry(order),
-    item: { ...order, kind: "order" as const },
-  }));
-  return pageAfter<Order | Payment>([...entries, ...payments], "newest", search.cursor);
+  return pageAfter<Order | RefundPayment>(
+    refundEntries(orders, checkouts, filter.phone),
+    "newest",
+    search.cursor,
+  );
 }
 
 async function found(reader: OrderReader, scope: Scope, search: Search) {
@@ -75,7 +67,7 @@ async function found(reader: OrderReader, scope: Scope, search: Search) {
   return reader.page(scope, fields, search.cursor ?? null);
 }
 
-async function withLines(sources: OrderSources, scope: Scope, items: (Order | Payment)[]) {
+async function withLines(sources: OrderSources, scope: Scope, items: (Order | RefundPayment)[]) {
   const { reader, memory, now } = sources;
   const ids = items.flatMap((item) => ("order_id" in item ? [item.order_id] : []));
   const details = await loadDetails(

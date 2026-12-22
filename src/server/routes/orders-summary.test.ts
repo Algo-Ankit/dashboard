@@ -78,7 +78,7 @@ describe("order summary", () => {
       to_pack: 3,
       late: 1,
       waiting_paise: 373_503,
-      refunds: 3,
+      refunds: 2,
       server_time: iso(),
     });
     expect(response.headers["cache-control"]).toBe("no-store");

@@ -23,6 +23,7 @@ const product = {
   id: "same-id",
   title: "Basket",
   version: 2,
+  created_at: "2026-01-02T00:00:00.000Z",
   categories: ["category"],
   media: [{ url: "https://images.example/basket.jpg", type: "image", position: 1 }],
   variants: [
@@ -67,6 +68,7 @@ describe("detail memory", () => {
     expect(memory.orders.get("store-three", order.order_id)).toBeUndefined();
     expect(memory.products.get("store-one", product.id, product.version)).toEqual({
       title: "Basket",
+      created_at: product.created_at,
       category_ids: ["category"],
       image_url: "https://images.example/basket.jpg",
       variants: [{ variant_id: "variant", title: "Woven", track_inventory: true }],

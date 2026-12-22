@@ -11,6 +11,8 @@ export class ListLimitError extends ApiError {
   }
 }
 
+export class FigureReadLimitError extends ListLimitError {}
+
 interface BackendAddress {
   backendUrl: string;
   backendOrigin: string;
@@ -19,6 +21,7 @@ interface BackendAddress {
 interface BackendScope {
   sessionId: string;
   storeId?: string;
+  claimFigureRead?: () => void;
 }
 
 interface BackendRequest<Schema extends z.ZodType> {
@@ -79,6 +82,10 @@ function canRetry(response: Response | undefined, error: unknown): boolean {
   return response.status >= 500 && error.status === 502;
 }
 
+function claimRead(request: BackendRequest<z.ZodType>) {
+  if ((request.method ?? "GET") === "GET") request.scope?.claimFigureRead?.();
+}
+
 export function createBackendClient(address: BackendAddress, fetcher: typeof fetch = fetch) {
   return async function callBackend<Schema extends z.ZodType>(
     request: BackendRequest<Schema>,
@@ -86,6 +93,7 @@ export function createBackendClient(address: BackendAddress, fetcher: typeof fet
     const url = requestUrl(address.backendUrl, request.path, request.query);
     const attempts = (request.method ?? "GET") === "GET" ? 2 : 1;
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      claimRead(request);
       let response: Response | undefined;
       try {
         response = await fetcher(url, requestOptions(address.backendOrigin, request));
