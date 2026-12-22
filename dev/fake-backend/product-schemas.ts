@@ -18,14 +18,13 @@ const sku = z
   .trim()
   .min(1)
   .max(64)
-  .regex(/^[A-Za-z0-9._/-]+$/)
-  .nullable();
+  .regex(/^[A-Za-z0-9._/-]+$/);
 const title = z.string().trim().min(1).max(200);
 const price = z.int().min(0).max(100_000_000);
 const onHand = z.int().min(0).max(1_000_000);
 const variant = {
-  sku,
-  title,
+  sku: sku.nullable(),
+  title: title.max(100),
   options,
   price_paise: price,
   compare_at_price_paise: price.nullable(),
@@ -40,7 +39,7 @@ const createVariant = z.strictObject({
 });
 const media = z.strictObject({
   url: z.url({ protocol: /^https$/ }).max(2048),
-  alt_text: z.string().nullable().optional(),
+  alt_text: z.string().trim().min(1).max(200).optional(),
   type: z.string().min(1).optional(),
 });
 const fields = {
@@ -59,7 +58,7 @@ const fields = {
           z.number().min(-1_000_000_000).max(1_000_000_000),
           z.boolean(),
         ]),
-        unit: z.string().nullable().optional(),
+        unit: z.string().trim().min(1).max(20).optional(),
       }),
     )
     .max(50)
@@ -102,7 +101,14 @@ export const editProductBody = z.strictObject({
 export const saveVariantBody = z.strictObject({ ...variant, expected_version: versionNumber });
 export const stockBody = z.union([
   z.strictObject({ ...stockFlags, on_hand: onHand }),
-  z.strictObject({ ...stockFlags, delta: z.int().min(-1_000_000).max(1_000_000) }),
+  z.strictObject({
+    ...stockFlags,
+    delta: z
+      .int()
+      .min(-1_000_000)
+      .max(1_000_000)
+      .refine((delta) => delta !== 0),
+  }),
 ]);
 export const archiveQuery = z.strictObject({
   expected_version: z.string().regex(/^\d+$/).transform(Number).pipe(versionNumber),
