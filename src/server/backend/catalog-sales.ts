@@ -2,7 +2,7 @@ import { istDayRange } from "../../shared/clock.js";
 import { ListLimitError } from "./client.js";
 import type { createDetailMemory } from "./detail-memory.js";
 import { loadDetails } from "./details.js";
-import type { OrderReader, Scope } from "./orders.js";
+import { type OrderReader, pendingSale, sale, type Scope } from "./orders.js";
 
 type Memory = ReturnType<typeof createDetailMemory>;
 export type SalesLine = NonNullable<ReturnType<Memory["orders"]["get"]>>["lines"][number];
@@ -31,12 +31,7 @@ async function orderIds(
 
 export function recentOrderIds(sources: SalesSources, scope: Scope, now: number) {
   const { from, to } = istDayRange(now, { days: 7 });
-  return orderIds(
-    sources.reader,
-    scope,
-    { created_from: from, created_to: to },
-    (row) => row.fulfillment_status !== "cancelled" && row.status !== "cancelled",
-  );
+  return orderIds(sources.reader, scope, { created_from: from, created_to: to }, sale);
 }
 
 export function pendingOrderIds(sources: SalesSources, scope: Scope) {
@@ -44,10 +39,7 @@ export function pendingOrderIds(sources: SalesSources, scope: Scope) {
     sources.reader,
     scope,
     { payment_status: "paid", fulfillment_status: "unfulfilled" },
-    (row) =>
-      row.payment_status === "paid" &&
-      row.fulfillment_status === "unfulfilled" &&
-      row.status !== "cancelled",
+    pendingSale,
   );
 }
 

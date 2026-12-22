@@ -2,17 +2,15 @@ import { istDayRange } from "../../shared/clock.js";
 import type { CatalogReader } from "../backend/catalog.js";
 import { ListLimitError } from "../backend/client.js";
 import { MAX_NEW_DETAILS } from "../backend/details.js";
-import type { ListedOrder, OrderReader, Scope } from "../backend/orders.js";
+import {
+  type ListedOrder,
+  type OrderReader,
+  sale,
+  type Scope,
+  uniqueOrders,
+} from "../backend/orders.js";
 
 export const DAY = 86_400_000;
-
-export function sale(order: ListedOrder) {
-  return order.status !== "cancelled" && order.fulfillment_status !== "cancelled";
-}
-
-export function uniqueOrders(orders: ListedOrder[]) {
-  return [...new Map(orders.map((order) => [order.order_id, order])).values()];
-}
 
 export async function completeList<Item>(read: () => Promise<Item[]>) {
   try {
@@ -32,13 +30,12 @@ export function datedOrders(
   const { from, to } = istDayRange(now, window);
   return completeList(async () => {
     const orders = await reader.orders(scope, { created_from: from, created_to: to });
-    return uniqueOrders(orders).filter(
-      (order) =>
-        sale(order) &&
-        order.created_at >= from &&
-        order.created_at < to &&
-        Date.parse(order.created_at) <= now,
-    );
+    const start = Date.parse(from);
+    const end = Date.parse(to);
+    return uniqueOrders(orders).filter((order) => {
+      const at = Date.parse(order.created_at);
+      return sale(order) && at >= start && at < end && at <= now;
+    });
   });
 }
 

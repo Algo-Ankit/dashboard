@@ -2,20 +2,26 @@ import { homeAnswer } from "../../shared/api/home.js";
 import type { CatalogReader } from "../backend/catalog.js";
 import { salesLines, type SalesSources } from "../backend/catalog-sales.js";
 import { backendError, type createBackendClient } from "../backend/client.js";
-import type { ListedOrder, Scope } from "../backend/orders.js";
+import {
+  type ListedOrder,
+  pendingSale,
+  sale,
+  type Scope,
+  uniqueOrders,
+} from "../backend/orders.js";
 import { bestSellers, dailySales, weeklySales } from "./home-figures.js";
 import { daysLeft, inventoryItems } from "./inventory.js";
 import type { SignedIn } from "./order-routes.js";
 import { packTotals, pendingOrders, readyToPack } from "./orders-summary.js";
 import type { Route } from "./route.js";
-import { completeList, datedOrders, figureCatalogue, sale, uniqueOrders } from "./sales-figures.js";
+import { completeList, datedOrders, figureCatalogue } from "./sales-figures.js";
 import { currentShipping } from "./shipping-charge.js";
 
 function firstOrders(ready: ReturnType<typeof readyToPack>) {
   return [...ready]
     .sort(
       ({ order: left }, { order: right }) =>
-        left.created_at.localeCompare(right.created_at) ||
+        Date.parse(left.created_at) - Date.parse(right.created_at) ||
         left.order_id.localeCompare(right.order_id),
     )
     .slice(0, 3);
@@ -56,14 +62,7 @@ async function stockAndLines(
   },
 ) {
   const { items, remaining } = await figureCatalogue(catalog, scope);
-  const pendingIds = ids(
-    uniqueOrders(pending).filter(
-      (order) =>
-        sale(order) &&
-        order.payment_status === "paid" &&
-        order.fulfillment_status === "unfulfilled",
-    ),
-  );
+  const pendingIds = ids(pending.filter(pendingSale));
   const weekIds = ids(week);
   const lines = await salesLines(
     sources,
@@ -97,7 +96,7 @@ export function homeRoute(
       datedOrders(reader, scope, now, { days: 7, endDayOffset: -7 }),
       currentShipping(backend, scope),
     ]);
-    const ready = readyToPack(uniqueOrders(pending), now);
+    const ready = readyToPack(pending, now);
     const first = firstOrders(ready);
     const { lines, running } = await stockAndLines(catalog, sources, scope, {
       pending,

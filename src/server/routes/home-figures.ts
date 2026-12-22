@@ -73,7 +73,7 @@ export function bestSellers(orders: Orders, details: Details) {
   const products = new Map<string, ReturnType<typeof bestseller>>();
   const ordered = [...orders].sort(
     (left, right) =>
-      right.created_at.localeCompare(left.created_at) ||
+      Date.parse(right.created_at) - Date.parse(left.created_at) ||
       left.order_id.localeCompare(right.order_id),
   );
   for (const order of ordered) {

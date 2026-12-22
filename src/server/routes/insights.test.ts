@@ -113,3 +113,25 @@ it("uses distinct selected, seven-day and thirty-day figures in stock verdicts",
   expect(month.status).toBe(200);
   expect(insightsAnswer.parse(month.body).orders).toBe(3);
 });
+
+it("returns complete empty figures when every order was cancelled", async () => {
+  harness = await dashboardHarness();
+  harness.reset();
+  harness.owner.shop.products.clear();
+  harness.addOrder(HOUR, (order) => {
+    order.status = "cancelled";
+    order.fulfillment_status = "cancelled";
+    order.payment_status = "refund_pending";
+  });
+  const response = await harness.owner.get("/insights?range=7d");
+  expect(response.status).toBe(200);
+  const body = insightsAnswer.parse(response.body);
+  expect(body).toMatchObject({
+    orders: 0,
+    sales_paise: 0,
+    customers: { new_orders: 0, repeat_orders: 0 },
+    cities: [],
+    products: [],
+  });
+  expect(body.heatmap?.every(({ orders }) => orders === 0)).toBe(true);
+});

@@ -1,22 +1,23 @@
 import { ordersSummaryAnswer } from "../../shared/api/orders.js";
 import { orderClock } from "../../shared/clock.js";
 import { backendError } from "../backend/client.js";
-import type { ListedOrder, OrderReader, Scope } from "../backend/orders.js";
+import {
+  type ListedOrder,
+  type OrderReader,
+  pendingSale,
+  type Scope,
+  uniqueOrders,
+} from "../backend/orders.js";
 import { openPayments } from "./open-payments.js";
 
 export function pendingOrders(reader: OrderReader, scope: Scope) {
-  return reader.orders(scope, { payment_status: "paid", fulfillment_status: "unfulfilled" });
+  const fields = { payment_status: "paid", fulfillment_status: "unfulfilled" };
+  return reader.orders(scope, fields).then(uniqueOrders);
 }
 
 export function readyToPack(orders: ListedOrder[], time: number) {
   return orders.flatMap((order) => {
-    if (
-      order.payment_status !== "paid" ||
-      order.fulfillment_status !== "unfulfilled" ||
-      order.status === "cancelled"
-    ) {
-      return [];
-    }
+    if (!pendingSale(order)) return [];
     const clock = orderClock(order.created_at, time);
     return clock.onHold ? [] : [{ order, clock }];
   });

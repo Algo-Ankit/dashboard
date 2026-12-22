@@ -3,7 +3,7 @@ import { istDayRange } from "../../shared/clock.js";
 import type { CatalogReader } from "../backend/catalog.js";
 import { salesLines, type SalesSources } from "../backend/catalog-sales.js";
 import { backendError } from "../backend/client.js";
-import type { ListedOrder, OrderReader, Scope } from "../backend/orders.js";
+import { type ListedOrder, type OrderReader, sale, type Scope } from "../backend/orders.js";
 import {
   cityCounts,
   customerCounts,
@@ -13,7 +13,7 @@ import {
 } from "./insights-figures.js";
 import type { SignedIn } from "./order-routes.js";
 import type { Route } from "./route.js";
-import { completeList, datedOrders, figureCatalogue, sale, salesPaise } from "./sales-figures.js";
+import { completeList, datedOrders, figureCatalogue, salesPaise } from "./sales-figures.js";
 
 const windowDays = { today: 1, "7d": 7, "30d": 30 } as const;
 
