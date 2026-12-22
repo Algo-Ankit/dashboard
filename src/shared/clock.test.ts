@@ -98,6 +98,26 @@ describe("order clock state", () => {
     }
   });
 
+  it("rejects timestamps with impossible calendar dates", () => {
+    for (const instant of [
+      "2026-02-30T20:00:00Z",
+      "2026-02-29T12:00:00+05:30",
+      "1900-02-29T12:00:00Z",
+      "2026-04-31T12:00:00Z",
+      "Mon, 30 Feb 2026 20:00:00 GMT",
+    ]) {
+      expect.soft(() => istParts(instant), instant).toThrow(RangeError);
+      expect.soft(() => orderClock(instant, paidAt), instant).toThrow(RangeError);
+    }
+  });
+
+  it("accepts timezone-qualified leap days", () => {
+    expect(istParts("2000-02-29T18:00:00Z").day).toBe("2000-02-29");
+    expect(istParts("2024-02-29T23:00:00-05:00").day).toBe("2024-03-01");
+    expect(istParts("2024-02-29T23:00-0500").day).toBe("2024-03-01");
+    expect(istParts(new Date("2024-02-29T18:00:00Z").toUTCString()).day).toBe("2024-02-29");
+  });
+
   it.each([
     ["2026-12-20T18:27:59.000Z", true, 18],
     ["2026-12-20T18:44:59.000Z", true, 1],

@@ -4,7 +4,9 @@ const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 const HOLD_MS = 30 * MINUTE_MS;
 const MAX_DATE_MS = 8.64e15;
-const EXPLICIT_TIME_ZONE = /(?:[\d\s]Z|\b(?:UTC|GMT)|:\d{2}(?:\.\d+)?\s*[+-]\d{2}:?\d{2})\s*$/i;
+const TIMESTAMP =
+  /^(?:(?<year>[+-]\d{6}|\d{4})-(?<month>\d{2})-(?<day>\d{2})[T ]|(?:[A-Z]{3}, )?(?<textDay>\d{1,2}) (?<textMonth>[A-Z]{3}) (?<textYear>-?\d{4,6}) )\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?\s*(?:Z|UTC|GMT|[+-]\d{2}:?\d{2})\s*$/i;
+const MONTH_NAMES = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
 const IST_TIME_ZONE = "Asia/Kolkata";
 const IST_OFFSET = new Intl.DateTimeFormat("en-GB", {
   timeZone: IST_TIME_ZONE,
@@ -19,11 +21,31 @@ const IST_DATE_TIME = new Intl.DateTimeFormat("en-IN", {
   hourCycle: "h12",
 });
 
-function instantMs(instant: Instant): number {
-  if (typeof instant === "string" && !EXPLICIT_TIME_ZONE.test(instant)) {
-    throw new RangeError("An instant string requires an explicit time zone");
+function isCalendarDate(year: number, month: number, day: number): boolean {
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const lastDay = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1] ?? 0;
+  return day >= 1 && day <= lastDay;
+}
+
+function timestampMs(instant: string): number {
+  const date = TIMESTAMP.exec(instant)?.groups;
+  if (!date) {
+    throw new RangeError(
+      "An instant string requires a complete timestamp and an explicit time zone",
+    );
   }
-  const ms = typeof instant === "string" ? Date.parse(instant) : instant.valueOf();
+  const year = Number(date["year"] ?? date["textYear"]);
+  const month =
+    date["month"] === undefined
+      ? MONTH_NAMES.indexOf((date["textMonth"] ?? "").toLowerCase()) + 1
+      : Number(date["month"]);
+  const day = Number(date["day"] ?? date["textDay"]);
+  if (!isCalendarDate(year, month, day)) throw new RangeError("Invalid calendar date in timestamp");
+  return Date.parse(instant);
+}
+
+function instantMs(instant: Instant): number {
+  const ms = typeof instant === "string" ? timestampMs(instant) : instant.valueOf();
   if (!Number.isFinite(ms) || Math.abs(ms) > MAX_DATE_MS) {
     throw new RangeError("Invalid instant");
   }
