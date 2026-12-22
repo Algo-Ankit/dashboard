@@ -45,12 +45,12 @@ export function createCatalogReader(
     });
   }
 
-  async function load(scope: Scope, row: ProductRow): Promise<number> {
-    const key = JSON.stringify([scope.sessionId, scope.storeId, row.id, row.version]);
+  async function load(scope: Scope, id: string): Promise<number> {
+    const key = JSON.stringify([scope.sessionId, scope.storeId, id]);
     const running = pending.get(key);
     if (running !== undefined) return running;
-    const path = `/admin/products/${row.id}`;
-    const request = backend({ path, schema: productDetailFor(row.id), scope })
+    const path = `/admin/products/${id}`;
+    const request = backend({ path, schema: productDetailFor(id), scope })
       .then(({ body }) => {
         memory.products.remember(scope.storeId, body);
         return body.version;
@@ -76,7 +76,7 @@ export function createCatalogReader(
           const row = rows.get(id);
           if (row === undefined) throw backendError();
           remaining -= 1;
-          const received = await load(scope, row);
+          const received = await load(scope, id);
           if (received !== row.version) metadata.stale = true;
         },
         remaining,

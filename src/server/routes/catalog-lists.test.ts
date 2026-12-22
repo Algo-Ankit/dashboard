@@ -1,3 +1,4 @@
+import { EventEmitter, once } from "node:events";
 import { afterEach, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -7,6 +8,7 @@ import {
   type Harness,
 } from "../../../dev/fake-backend/dashboard-harness.js";
 import type { Product } from "../../../dev/fake-backend/catalog-data.js";
+import { productListAnswer } from "../../shared/api/catalog.js";
 import { errorEnvelope } from "../../shared/api/errors.js";
 
 let harness: Harness;
@@ -144,6 +146,52 @@ it.each(["/products", "/inventory"])(
     ]);
   },
 );
+
+it("shares one product detail read across overlapping catalogue versions", async () => {
+  const events = new EventEmitter();
+  const firstDetail = once(events, "firstDetail");
+  const secondSnapshot = once(events, "secondSnapshot");
+  let listReads = 0;
+  const { owner, product } = await catalog({
+    intercept: (url, init) => {
+      if (!url.pathname.startsWith("/admin/products")) return undefined;
+      const variant = product.variants[0];
+      if (variant === undefined) throw new Error("Missing fake variant");
+      if (url.pathname === "/admin/products" && ++listReads === 3) {
+        variant.inventory.on_hand = 10;
+        variant.inventory.available = 8;
+      }
+      if (url.pathname === `/admin/products/${otherId}`) events.emit("secondSnapshot");
+      if (url.pathname !== `/admin/products/${product.id}`) return undefined;
+      if (product.version === 1) {
+        product.version = 2;
+        variant.title = "New title";
+        variant.inventory.on_hand = 11;
+        variant.inventory.available = 9;
+        owner.shop.products.set(otherId, { ...product, id: otherId });
+        events.emit("firstDetail");
+      }
+      return secondSnapshot.then(() => fetch(url, init));
+    },
+  });
+  const otherId = harness.fake.state.uid();
+  const first = Promise.resolve(owner.get("/products"));
+  await firstDetail;
+  const responses = await Promise.all([first, owner.get("/products")]);
+  const stocks = [10, 11];
+  for (const [index, response] of responses.entries()) {
+    expect(response.status).toBe(200);
+    const { items } = productListAnswer.parse(response.body);
+    expect(items.find(({ id }) => id === product.id)).toMatchObject({
+      version: 2,
+      variants: [{ title: "New title", on_hand: stocks[index] }],
+    });
+  }
+  expect(listReads).toBe(3);
+  expect(
+    harness.requested().filter((path) => path === `/admin/products/${product.id}`),
+  ).toHaveLength(1);
+});
 
 it("stops refreshing inventory after one retry while catalogue versions keep changing", async () => {
   const { owner, product } = await catalog({
