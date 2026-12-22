@@ -6,6 +6,7 @@
     "moduleResolution": "NodeNext",
     "types": ["node"],
     "jsx": "preserve",
+    "allowImportingTsExtensions": false,
     "noEmit": false,
     "rootDir": "src",
     "outDir": "dist"
