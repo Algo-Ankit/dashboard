@@ -7,6 +7,10 @@ import type { Scope } from "./orders.js";
 
 type ProductRow = z.output<typeof productPage>["items"][number];
 
+export function productDetailFor(id: string) {
+  return productDetail.refine((body) => body.id === id);
+}
+
 export function createCatalogReader(
   backend: ReturnType<typeof createBackendClient>,
   memory: ReturnType<typeof createDetailMemory>,
@@ -29,9 +33,9 @@ export function createCatalogReader(
     const key = JSON.stringify([scope.sessionId, scope.storeId, row.id, row.version]);
     const running = pending.get(key);
     if (running !== undefined) return running;
-    const request = backend({ path: `/admin/products/${row.id}`, schema: productDetail, scope })
+    const path = `/admin/products/${row.id}`;
+    const request = backend({ path, schema: productDetailFor(row.id), scope })
       .then(({ body }) => {
-        if (body.id !== row.id) throw backendError();
         memory.products.remember(scope.storeId, body);
       })
       .finally(() => pending.delete(key));

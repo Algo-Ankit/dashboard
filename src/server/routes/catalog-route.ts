@@ -10,7 +10,7 @@ type Config = Pick<Route, "method" | "path" | "noBody"> & {
   upstream: string | ((req: Request) => string);
   query?: (req: Request) => URLSearchParams;
   body?: z.ZodType;
-  answer: z.ZodType;
+  answer: z.ZodType | ((req: Request) => z.ZodType);
 };
 
 export function catalogRoute(
@@ -32,7 +32,7 @@ export function catalogRoute(
         path,
         scope,
         method: methods[config.method],
-        schema: config.answer,
+        schema: typeof config.answer === "function" ? config.answer(req) : config.answer,
         ...(query === undefined ? {} : { query }),
         ...(body === undefined ? {} : { body }),
       });

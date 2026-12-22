@@ -5,12 +5,12 @@ import {
   createProduct,
   editedRecord,
   editProduct,
-  productDetail,
   recordId,
   savedVariant,
   saveVariant,
   variantId,
 } from "../../shared/api/catalog.js";
+import { productDetailFor } from "../backend/catalog.js";
 import type { createBackendClient } from "../backend/client.js";
 import { catalogRoute } from "./catalog-route.js";
 import type { SignedIn } from "./order-routes.js";
@@ -32,7 +32,7 @@ export function productRoutes(backend: ReturnType<typeof createBackendClient>, s
       method: "get",
       path: "/products/:id",
       upstream: productPath,
-      answer: productDetail,
+      answer: (req) => productDetailFor(recordId.parse(req.params["id"])),
     }),
     catalogRoute(backend, signedIn, {
       method: "patch",

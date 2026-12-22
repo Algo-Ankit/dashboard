@@ -1,6 +1,7 @@
-import { productDetail, recordId, variantId } from "../../shared/api/catalog.js";
+import { recordId, variantId } from "../../shared/api/catalog.js";
 import { adjustedStock, stockAdjustment } from "../../shared/api/inventory.js";
-import { ApiError, backendError, type createBackendClient } from "../backend/client.js";
+import { productDetailFor } from "../backend/catalog.js";
+import { ApiError, type createBackendClient } from "../backend/client.js";
 import type { Scope } from "../backend/orders.js";
 import type { SignedIn } from "./order-routes.js";
 import type { Route } from "./route.js";
@@ -14,8 +15,7 @@ async function checkOnHand(
   seenOnHand: number,
 ): Promise<void> {
   const path = `/admin/products/${product.id}`;
-  const { body } = await backend({ path, schema: productDetail, scope });
-  if (body.id !== product.id) throw backendError();
+  const { body } = await backend({ path, schema: productDetailFor(product.id), scope });
   if (body.status === "archived" || body.is_deleted) {
     throw new ApiError(409, { code: "PRODUCT_ARCHIVED", message: "Request failed", details: null });
   }

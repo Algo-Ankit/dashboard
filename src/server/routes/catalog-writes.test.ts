@@ -1,6 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { z } from "zod";
 import { dashboardHarness, type Harness } from "../../../dev/fake-backend/dashboard-harness.js";
+import { productDetail } from "../../shared/api/catalog.js";
 import { errorEnvelope } from "../../shared/api/errors.js";
 
 let harness: Harness;
@@ -93,6 +94,24 @@ it("keeps product reads and writes in the signed-in store", async () => {
     expect(code(result)).toBe("PRODUCT_NOT_FOUND");
   }
   expect(await owner.get(path)).toMatchObject({ body: { title: draft.title, version: 1 } });
+});
+
+it("rejects a product detail with an ID different from the requested ID", async () => {
+  harness = await dashboardHarness({
+    intercept: (url, init) => {
+      if (!/^\/admin\/products\/[^/]+$/.test(url.pathname)) return undefined;
+      return fetch(url, init).then(async (response) =>
+        Response.json({ ...productDetail.parse(await response.json()), id: "a".repeat(24) }),
+      );
+    },
+  });
+  const { owner } = harness;
+  const made = await owner.post("/products", draft);
+  expect(made.status).toBe(201);
+  const { id } = created.parse(made.body);
+  const result = await owner.get(`/products/${id}`);
+  expect(result.status).toBe(502);
+  expect(code(result)).toBe("BACKEND_ERROR");
 });
 
 it("round-trips text, numeric and boolean product attributes through the fake backend", async () => {
