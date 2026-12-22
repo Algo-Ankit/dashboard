@@ -92,3 +92,37 @@ test("keyboard focus stays on a returned payment", async ({ page }) => {
   await page.keyboard.press("Enter");
   expect(await inList()).toBe(true);
 });
+
+test("closing an order returns focus to its number in the list", async ({ page, app }) => {
+  await open(page, app);
+  const order = page.getByRole("region", { name: "Order #4301" });
+  await order.getByRole("button", { name: "Close" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(order).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "#4301", exact: true })).toBeFocused();
+});
+
+test("closing an order that is not in this list returns focus to the list", async ({
+  page,
+  app,
+}) => {
+  const order = await open(page, app);
+  await page.goto(`/dashboard/orders?tab=delivered&order=${order.order_id}`);
+  const card = page.getByRole("region", { name: "Order #4301" });
+  await card.getByRole("button", { name: "Close" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Orders list" })).toBeFocused();
+});
+
+test("confirming a returned payment moves focus to the list", async ({ page }) => {
+  await page.goto("/dashboard/orders?tab=refunds");
+  await signIn(page);
+  const list = page.getByRole("region", { name: "Orders list" });
+  await list.getByRole("button", { name: "Mark refunded" }).focus();
+  await page.keyboard.press("Enter");
+  await list.getByRole("button", { name: "Confirm" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(list.getByRole("button", { name: "Confirm" })).toHaveCount(0);
+  await expect(list).toBeFocused();
+});

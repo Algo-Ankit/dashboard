@@ -1,4 +1,4 @@
-import { useState, type SyntheticEvent } from "react";
+import { useLayoutEffect, useRef, useState, type SyntheticEvent } from "react";
 import { resolveBody } from "../../../shared/api/orders.js";
 import { formatIstDateTime } from "../../../shared/clock.js";
 import { formatPaise } from "../../../shared/money.js";
@@ -9,6 +9,7 @@ import { useStoreIdentity } from "../../data/session.js";
 import { useRefocus } from "../../useRefocus.js";
 import { Checking } from "./Checking.js";
 import { textOf } from "./formText.js";
+import { focusList } from "./listFocus.js";
 import { TestPayment } from "./TestPayment.js";
 import { useWrite } from "./writeStore.js";
 
@@ -101,9 +102,21 @@ function Resolve({ payment }: { payment: PaymentRow }) {
   );
 }
 
+function useListFocusOnRemoval() {
+  const ref = useRef<HTMLLIElement>(null);
+  useLayoutEffect(() => {
+    const card = ref.current;
+    return () => {
+      if (card?.contains(document.activeElement)) focusList();
+    };
+  }, []);
+  return ref;
+}
+
 export function PaymentCard({ payment }: { payment: PaymentRow }) {
+  const card = useListFocusOnRemoval();
   return (
-    <li className="flex flex-col gap-gutter-sm p-gutter-lg">
+    <li ref={card} className="flex flex-col gap-gutter-sm p-gutter-lg">
       <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
         <Tag tone="warning">{refundReason(payment.reason)}</Tag>
         <span className="text-headline-md tabular-nums">{formatPaise(payment.amount_paise)}</span>

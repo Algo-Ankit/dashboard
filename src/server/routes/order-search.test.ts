@@ -289,7 +289,12 @@ describe("refunds tab", () => {
       mode: "test",
       detected_at: new Date(NOW - HOUR).toISOString(),
     });
-    expect(answer.items[1]).toMatchObject({ kind: "order", order_id: pending.order_id });
+    expect(answer.items[1]).toMatchObject({
+      kind: "order",
+      order_id: pending.order_id,
+      razorpay_payment_id: pending.payment_details.razorpay_payment_id,
+      mode: pending.payment_details.mode,
+    });
     const summary = await harness.owner.get("/orders/summary");
     expect(summary.body).toMatchObject({ refunds: 2 });
   });

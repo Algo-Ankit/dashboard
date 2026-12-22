@@ -54,7 +54,8 @@ export function RefundForm({ step, onStep }: Props) {
       />
       {problem ? (
         <p role="alert" className="text-label-md text-danger">
-          A Razorpay refund ID starts with rfnd_. Check it, or leave it empty.
+          A Razorpay refund ID is rfnd_ then at least 6 letters or numbers. Check it, or leave it
+          empty.
         </p>
       ) : null}
       <div className="flex flex-wrap gap-gutter-md">

@@ -18,6 +18,7 @@ const orderDetail = z.object({
   ),
   shipping_address: z.object({ city: z.string() }),
   customer: z.object({ id: id.nullable() }),
+  payment_details: z.object({ razorpay_payment_id: z.string(), mode: z.string().nullable() }),
 });
 
 const productDetail = z.object({
@@ -42,6 +43,8 @@ function orderEntry(input: unknown) {
     data: {
       city: detail.shipping_address.city,
       customer_id: detail.customer.id,
+      razorpay_payment_id: detail.payment_details.razorpay_payment_id,
+      mode: detail.payment_details.mode,
       lines: detail.lines.map(({ image, ...line }) => ({ ...line, image_url: image?.url ?? null })),
     },
   };

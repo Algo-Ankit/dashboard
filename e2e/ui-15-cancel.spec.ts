@@ -143,6 +143,11 @@ test.describe("marking a cancelled order refunded", () => {
     await expect(panel(page).getByRole("alert")).toContainText("rfnd_");
     await panel(page)
       .getByLabel(/Razorpay refund ID/)
+      .fill("rfnd_abc");
+    await button(page, "Review").click();
+    await expect(panel(page).getByRole("alert")).toContainText("at least 6 letters or numbers");
+    await panel(page)
+      .getByLabel(/Razorpay refund ID/)
       .fill("rfnd_ABC123456");
     await button(page, "Review").click();
     await expect(panel(page)).toContainText("cannot be undone");
@@ -245,3 +250,21 @@ for (const mode of ["test", "live"]) {
     );
   });
 }
+
+test("the Refunds tab shows payment IDs without opening each order", async ({ page, app }) => {
+  const order = only(app, (cancelled) => {
+    cancelled.fulfillment_status = "cancelled";
+    cancelled.status = "cancelled";
+    cancelled.payment_status = "refund_pending";
+    cancelled.payment_details.mode = "test";
+  });
+  const details: string[] = [];
+  page.on("request", (request) => {
+    if (/\/api\/dashboard\/orders\/[a-f0-9]{24}$/.test(request.url())) details.push(request.url());
+  });
+  await open(page, "?tab=refunds");
+  await expect(list(page)).toContainText(order.payment_details.razorpay_payment_id);
+  await expect(list(page)).toContainText("This was a test payment");
+  await expect(list(page).getByRole("button", { name: "Copy payment ID" })).toBeVisible();
+  expect(details).toEqual([]);
+});

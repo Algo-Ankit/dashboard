@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { Button, Card, EmptyState, ErrorState, LoadingState } from "../../components/index.js";
 import { rowKey, useOrderSearch, type OrderTab, type SearchItem } from "../../data/orders.js";
 import { useServerNow } from "../../useServerNow.js";
+import { ORDERS_LIST } from "./listFocus.js";
 import { OrderCard, OrderTable } from "./OrderRows.js";
 import { PaymentCard } from "./PaymentRows.js";
 import { RefundOrderCard } from "./RefundOrderCard.js";
@@ -147,7 +148,13 @@ function Results({ identity, tab, query }: { identity: string; tab: OrderTab; qu
 
 export function OrderList(props: { identity: string; tab: OrderTab; query: string }) {
   return (
-    <Card as="section" aria-label="Orders list" className="overflow-hidden">
+    <Card
+      as="section"
+      id={ORDERS_LIST}
+      tabIndex={-1}
+      aria-label="Orders list"
+      className="overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+    >
       <Results {...props} />
     </Card>
   );

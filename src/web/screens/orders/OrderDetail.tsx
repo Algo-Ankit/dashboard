@@ -4,6 +4,7 @@ import { Button, Card, ErrorState, LoadingState, Tag } from "../../components/in
 import { useOrderDetail, type OrderDetail as Order } from "../../data/orders.js";
 import { failureCode } from "../../data/request.js";
 import { useServerNow } from "../../useServerNow.js";
+import { focusList } from "./listFocus.js";
 import { OrderActions } from "./OrderActions.js";
 import { Customer, History, Items, Money, Shipment } from "./DetailSections.js";
 
@@ -18,12 +19,15 @@ function WaitingTag({ order, receivedAt }: { order: Order; receivedAt: number })
   );
 }
 
-function CloseButton() {
+function CloseButton({ orderId }: { orderId: string }) {
   const navigate = useNavigate({ from: "/orders" });
   return (
     <Button
       variant="quiet"
-      onClick={() => void navigate({ search: (now) => ({ tab: now.tab }), resetScroll: false })}
+      onClick={() => {
+        focusList(orderId);
+        void navigate({ search: (now) => ({ tab: now.tab }), resetScroll: false });
+      }}
     >
       Close
     </Button>
@@ -48,7 +52,7 @@ export function OrderDetail({ identity, orderId }: { identity: string; orderId: 
               <WaitingTag order={data} receivedAt={dataUpdatedAt} />
             </div>
           ) : null}
-          <CloseButton />
+          <CloseButton orderId={orderId} />
         </div>
         {data ? (
           <>

@@ -5,6 +5,11 @@ const order = {
   order_id: "same-id",
   customer: { id: "sample-customer", name: "Private name", phone: "Private phone" },
   shipping_address: { city: "Pune", line1: "Private street", full_name: "Private name" },
+  payment_details: {
+    razorpay_order_id: "rzp-order",
+    razorpay_payment_id: "pay_sample",
+    mode: null,
+  },
   lines: [
     {
       product_id: "product",
@@ -51,6 +56,8 @@ describe("detail memory", () => {
     expect(memory.orders.get("store-one", order.order_id)).toEqual({
       customer_id: "sample-customer",
       city: "Pune",
+      razorpay_payment_id: "pay_sample",
+      mode: null,
       lines: [
         {
           product_id: "product",

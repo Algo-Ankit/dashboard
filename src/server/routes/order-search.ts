@@ -75,6 +75,13 @@ async function found(reader: OrderReader, scope: Scope, search: Search) {
   return reader.page(scope, fields, search.cursor ?? null);
 }
 
+function paymentFacts(detail: { razorpay_payment_id: string; mode: string | null } | undefined) {
+  return {
+    razorpay_payment_id: detail?.razorpay_payment_id ?? null,
+    mode: detail?.mode ?? null,
+  };
+}
+
 async function withLines(sources: OrderSources, scope: Scope, items: (Order | Payment)[]) {
   const { reader, memory, now } = sources;
   const ids = items.flatMap((item) => ("order_id" in item ? [item.order_id] : []));
@@ -91,6 +98,7 @@ async function withLines(sources: OrderSources, scope: Scope, items: (Order | Pa
     const first = detail?.lines[0];
     return {
       ...item,
+      ...("kind" in item ? paymentFacts(detail) : {}),
       bookable_at: orderClock(item.created_at, now()).bookableAt,
       city: detail?.city ?? null,
       line_count: detail?.lines.length ?? null,
