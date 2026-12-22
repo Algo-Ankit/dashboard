@@ -39,8 +39,8 @@ async function signedInSeller(app: Agent, state: State, email: string) {
     shop,
     adminId: account?.admin.id ?? "",
     get: (path: string) => app.get(url(path)).set("Cookie", cookie),
-    post: (path: string, body: object) =>
-      app.post(url(path)).set("Cookie", cookie).set("Origin", origin).send(body),
+    post: (path: string, body?: object) =>
+      app.post(url(path)).set("Cookie", cookie).set("Origin", origin).type("json").send(body),
     patch: (path: string, body: object) =>
       app.patch(url(path)).set("Cookie", cookie).set("Origin", origin).send(body),
     put: (path: string, body: object) =>

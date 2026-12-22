@@ -8,7 +8,7 @@ export const variantId = z
   .string()
   .max(64)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
-const version = z.int().min(0).max(1_000_000_000);
+export const version = z.int().min(0).max(1_000_000_000);
 const productStatus = z.enum(["draft", "active", "archived"]);
 const title = z.string().trim().min(1).max(200);
 const optionName = z
