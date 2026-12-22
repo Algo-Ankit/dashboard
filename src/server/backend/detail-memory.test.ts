@@ -23,6 +23,7 @@ const product = {
   id: "same-id",
   title: "Basket",
   version: 2,
+  created_at: "2026-01-02T00:00:00.000Z",
   categories: ["category"],
   media: [{ url: "https://images.example/basket.jpg", type: "image", position: 1 }],
   variants: [
@@ -35,6 +36,12 @@ const product = {
 };
 
 describe("detail memory", () => {
+  it("keeps a product the backend has never changed, which is at version 0", () => {
+    const memory = createDetailMemory();
+    memory.products.remember("store-one", { ...product, version: 0 });
+    expect(memory.products.get("store-one", product.id, 0)).toMatchObject({ title: "Basket" });
+  });
+
   it("isolates equal identifiers in two stores and retains only the detail projection", () => {
     const memory = createDetailMemory();
     memory.orders.remember("store-one", order);
@@ -61,6 +68,7 @@ describe("detail memory", () => {
     expect(memory.orders.get("store-three", order.order_id)).toBeUndefined();
     expect(memory.products.get("store-one", product.id, product.version)).toEqual({
       title: "Basket",
+      created_at: product.created_at,
       category_ids: ["category"],
       image_url: "https://images.example/basket.jpg",
       variants: [{ variant_id: "variant", title: "Woven", track_inventory: true }],

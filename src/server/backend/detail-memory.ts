@@ -22,8 +22,9 @@ const orderDetail = z.object({
 
 const productDetail = z.object({
   id,
-  version: z.int().positive(),
+  version: z.int().nonnegative(),
   title: z.string(),
+  created_at: z.iso.datetime(),
   categories: z.array(id),
   media: z.array(z.object({ url: z.url(), type: z.string() })),
   variants: z.array(
@@ -53,6 +54,7 @@ function productEntry(input: unknown) {
     key: [detail.id, detail.version],
     data: {
       title: detail.title,
+      created_at: detail.created_at,
       category_ids: detail.categories,
       image_url: detail.media.find((media) => media.type === "image")?.url ?? null,
       variants: detail.variants.map(({ inventory, ...variant }) => ({

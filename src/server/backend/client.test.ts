@@ -147,6 +147,22 @@ describe("backend client", () => {
     expect(limited.retryAfter).toBeUndefined();
   });
 
+  it("keeps the field errors it can read when another path is unreadable", async () => {
+    const invalid = await fail(400, "VALIDATION_ERROR", {
+      issues: [
+        { path: "headers.x-store-id", message: "Must be a store id" },
+        { path: "body.options.Sleeve length", message: "Too long" },
+        { path: "body.sku", message: "Taken" },
+      ],
+    });
+    expect(invalid.details).toEqual({
+      issues: [
+        { path: "headers.x-store-id", message: "Invalid value" },
+        { path: "body.sku", message: "Invalid value" },
+      ],
+    });
+  });
+
   it.each([
     [409, "SOMETHING_NEW"],
     [400, "VERSION_CONFLICT"],
@@ -160,27 +176,31 @@ describe("backend client", () => {
     });
   });
 
-  it("stops reading an oversized answer, cancels it and does not retry", async () => {
-    const cancel = vi.fn();
-    const chunk = new Uint8Array(1_048_576).fill(32);
-    const fetcher = vi.fn<typeof fetch>().mockImplementation(() =>
-      Promise.resolve(
-        new Response(
-          new ReadableStream<Uint8Array>({
-            pull(controller) {
-              controller.enqueue(chunk);
-            },
-            cancel,
-          }),
+  it.each([200, 503])(
+    "stops reading an oversized %i answer, cancels it and does not retry",
+    async (status) => {
+      const cancel = vi.fn();
+      const chunk = new Uint8Array(1_048_576).fill(32);
+      const fetcher = vi.fn<typeof fetch>().mockImplementation(() =>
+        Promise.resolve(
+          new Response(
+            new ReadableStream<Uint8Array>({
+              pull(controller) {
+                controller.enqueue(chunk);
+              },
+              cancel,
+            }),
+            { status },
+          ),
         ),
-      ),
-    );
-    await expect(
-      createBackendClient(address, fetcher)({ path: "/admin/orders", schema: item }),
-    ).rejects.toMatchObject({ status: 502, code: "BACKEND_ERROR" });
-    expect(cancel).toHaveBeenCalledTimes(1);
-    expect(fetcher).toHaveBeenCalledTimes(1);
-  });
+      );
+      await expect(
+        createBackendClient(address, fetcher)({ path: "/admin/orders", schema: item }),
+      ).rejects.toMatchObject({ status: 502, code: "BACKEND_ERROR" });
+      expect(cancel).toHaveBeenCalledTimes(1);
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("reads forty completed pages, and rejects extra or repeated cursors", async () => {
     for (const length of [1, 40, 41]) {

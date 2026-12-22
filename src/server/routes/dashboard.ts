@@ -2,25 +2,30 @@ import express, { type Request, type RequestHandler, type Response, type Router 
 import { z } from "zod";
 import { signInBody } from "../../shared/api/session.js";
 import { ApiError, createBackendClient } from "../backend/client.js";
+import { createDetailMemory } from "../backend/detail-memory.js";
 import { createOrderReader } from "../backend/orders.js";
 import type { ServerConfig } from "../config.js";
 import { createSignInLimiter } from "../session/limit.js";
 import { browserToken, createSessions, requireToken } from "../session/session.js";
-import { ordersSummary } from "./orders-summary.js";
+import { catalogRoutes } from "./catalog-routes.js";
+import { orderRoutes, type SignedIn } from "./order-routes.js";
+import type { Route } from "./route.js";
+import { shippingChargeRoutes } from "./shipping-charge.js";
 
-type Handler = (req: Request, res: Response) => Promise<void>;
-type Route = {
-  method: "get" | "post" | "delete";
-  path: string;
-  handle: Handler;
-};
 interface Dependencies {
+  detailMemory?: ReturnType<typeof createDetailMemory>;
   fetcher?: typeof fetch;
   now?: () => number;
   log?: (line: string) => void;
 }
 
-const parseJson = express.json({ limit: 65_536 });
+const jsonBodies = new WeakSet();
+const parseJson = express.json({
+  limit: 65_536,
+  verify(req, _res, bytes) {
+    if (bytes.length > 0) jsonBodies.add(req);
+  },
+});
 const empty = z.strictObject({});
 
 function failure(status: number, code: string, message: string): ApiError {
@@ -52,6 +57,9 @@ function writeError(
     return;
   }
   const failure = normaliseError(error);
+  if (failure.status === 500) {
+    res.locals["error"] = error instanceof Error ? error.constructor.name : typeof error;
+  }
   if (failure.retryAfter !== undefined) res.setHeader("Retry-After", failure.retryAfter);
   res
     .status(failure.status)
@@ -91,7 +99,10 @@ function mount(router: Router, routes: Route[], origin: string): void {
   for (const route of routes) {
     const guards = route.method === "get" ? [] : [writeGuards(origin), parseJson];
     router[route.method](route.path, recordRoute(route), ...guards, async (req, res) => {
-      empty.parse(req.query);
+      if (route.allowQuery !== true) empty.parse(req.query);
+      if (route.noBody === true && jsonBodies.has(req)) {
+        throw failure(400, "VALIDATION_ERROR", "Invalid request");
+      }
       await route.handle(req, res);
     });
   }
@@ -107,6 +118,7 @@ function audit(log: (line: string) => void): RequestHandler {
           method: req.method,
           route: z.string().safeParse(res.locals["route"]).data ?? null,
           status: res.statusCode,
+          error: z.string().safeParse(res.locals["error"]).data,
           time_ms: Math.round(performance.now() - began),
         }),
       );
@@ -133,6 +145,12 @@ function dashboard(config: ServerConfig, dependencies: Dependencies) {
     path: "/",
   } as const;
   const token = (req: Request) => browserToken(req.get("Cookie"), cookie);
+  const signedIn: SignedIn = async (req) => {
+    const sessionId = requireToken(token(req));
+    const { store, adminId } = await sessions.tenant(sessionId);
+    return { scope: { sessionId, storeId: store.id }, adminId };
+  };
+  const memory = dependencies.detailMemory ?? createDetailMemory();
   const routes: Route[] = [
     {
       method: "post",
@@ -160,15 +178,9 @@ function dashboard(config: ServerConfig, dependencies: Dependencies) {
         res.clearCookie(cookie, cookieOptions).status(204).end();
       },
     },
-    {
-      method: "get",
-      path: "/orders/summary",
-      async handle(req, res) {
-        const sessionId = requireToken(token(req));
-        const { store } = await sessions.tenant(sessionId);
-        res.json(await ordersSummary(orders, { sessionId, storeId: store.id }, now));
-      },
-    },
+    ...orderRoutes({ reader: orders, memory, now }, signedIn),
+    ...shippingChargeRoutes(backend, signedIn),
+    ...catalogRoutes(backend, { reader: orders, memory, now }, signedIn),
   ];
   return { routes, token, forget: sessions.forget };
 }

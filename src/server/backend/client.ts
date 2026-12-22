@@ -1,9 +1,17 @@
 import type { z } from "zod";
 import { errorEnvelope } from "../../shared/api/errors.js";
-import { readJson } from "./body.js";
+import { OversizedBackendBody, readJson } from "./body.js";
 import { ApiError, backendError, translateError } from "./errors.js";
 
 export { ApiError, backendError };
+
+export class ListLimitError extends ApiError {
+  constructor() {
+    super(502, { code: "BACKEND_ERROR", message: "Backend request failed", details: null });
+  }
+}
+
+export class FigureReadLimitError extends ListLimitError {}
 
 interface BackendAddress {
   backendUrl: string;
@@ -13,6 +21,7 @@ interface BackendAddress {
 interface BackendScope {
   sessionId: string;
   storeId?: string;
+  claimFigureRead?: () => void;
 }
 
 interface BackendRequest<Schema extends z.ZodType> {
@@ -66,10 +75,15 @@ function parsedAnswer<Schema extends z.ZodType>(
 }
 
 function canRetry(response: Response | undefined, error: unknown): boolean {
+  if (error instanceof OversizedBackendBody) return false;
   if (response === undefined) return true;
   if (response.status >= 300 && response.status < 400) return false;
   if (!(error instanceof ApiError)) return true;
   return response.status >= 500 && error.status === 502;
+}
+
+function claimRead(request: BackendRequest<z.ZodType>) {
+  if ((request.method ?? "GET") === "GET") request.scope?.claimFigureRead?.();
 }
 
 export function createBackendClient(address: BackendAddress, fetcher: typeof fetch = fetch) {
@@ -79,6 +93,7 @@ export function createBackendClient(address: BackendAddress, fetcher: typeof fet
     const url = requestUrl(address.backendUrl, request.path, request.query);
     const attempts = (request.method ?? "GET") === "GET" ? 2 : 1;
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      claimRead(request);
       let response: Response | undefined;
       try {
         response = await fetcher(url, requestOptions(address.backendOrigin, request));
@@ -108,5 +123,5 @@ export async function readList<Item>(
     if (seen.has(cursor)) throw backendError();
     seen.add(cursor);
   }
-  throw backendError();
+  throw new ListLimitError();
 }

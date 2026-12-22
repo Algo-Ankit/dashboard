@@ -1,39 +1,51 @@
 import { ordersSummaryAnswer } from "../../shared/api/orders.js";
 import { orderClock } from "../../shared/clock.js";
 import { backendError } from "../backend/client.js";
-import type { createOrderReader } from "../backend/orders.js";
+import {
+  type ListedOrder,
+  type OrderReader,
+  pendingSale,
+  type Scope,
+  uniqueOrders,
+} from "../backend/orders.js";
+import { refundEntries } from "./refund-entries.js";
 
-type Reader = ReturnType<typeof createOrderReader>;
-type Scope = Parameters<Reader["orders"]>[0];
+export function pendingOrders(reader: OrderReader, scope: Scope) {
+  const fields = { payment_status: "paid", fulfillment_status: "unfulfilled" };
+  return reader.orders(scope, fields).then(uniqueOrders);
+}
 
-export async function ordersSummary(reader: Reader, scope: Scope, now: () => number) {
+export function readyToPack(orders: ListedOrder[], time: number) {
+  return orders.flatMap((order) => {
+    if (!pendingSale(order)) return [];
+    const clock = orderClock(order.created_at, time);
+    return clock.onHold ? [] : [{ order, clock }];
+  });
+}
+
+export function packTotals(ready: ReturnType<typeof readyToPack>) {
+  return {
+    count: ready.length,
+    late_count: ready.filter(({ clock }) => clock.late).length,
+    value_paise: ready.reduce((total, { order }) => total + order.total_paise, 0),
+  };
+}
+
+export async function ordersSummary(reader: OrderReader, scope: Scope, now: () => number) {
   const [orders, cancelled, refunds] = await Promise.all([
-    reader.orders(scope, "paid"),
-    reader.orders(scope, "refund_pending"),
+    pendingOrders(reader, scope),
+    reader.orders(scope, { payment_status: "refund_pending" }),
     reader.refunds(scope),
   ]);
   const time = now();
+  const totals = packTotals(readyToPack(orders, time));
   const answer = {
-    to_pack: 0,
-    late: 0,
-    waiting_paise: 0,
-    refunds: 0,
+    to_pack: totals.count,
+    late: totals.late_count,
+    waiting_paise: totals.value_paise,
+    refunds: new Set(refundEntries(cancelled, refunds).map(({ id }) => id)).size,
     server_time: new Date(time).toISOString(),
   };
-  for (const order of orders) {
-    if (order.payment_status !== "paid" || order.fulfillment_status !== "unfulfilled") continue;
-    const clock = orderClock(order.created_at, time);
-    if (clock.onHold) continue;
-    answer.to_pack += 1;
-    if (clock.late) answer.late += 1;
-    answer.waiting_paise += order.total_paise;
-  }
-  answer.refunds = cancelled.filter((order) => order.payment_status === "refund_pending").length;
-  for (const checkout of refunds) {
-    answer.refunds += checkout.issues.filter(
-      (issue) => issue.reason !== "order_cancelled" && issue.resolved_at === null,
-    ).length;
-  }
   const validated = ordersSummaryAnswer.safeParse(answer);
   if (!validated.success) throw backendError();
   return validated.data;
