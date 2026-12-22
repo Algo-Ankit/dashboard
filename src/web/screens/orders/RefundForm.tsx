@@ -2,11 +2,11 @@ import { useState, type SyntheticEvent } from "react";
 import { refundedBody } from "../../../shared/api/orders.js";
 import { Button, Field } from "../../components/index.js";
 import { textOf } from "./formText.js";
-import type { Pending, Step } from "./steps.js";
+import type { FormStep, Pending, RefundEntered, Step } from "./steps.js";
 
-function pendingRefund(version: number, form: FormData): Pending | null {
-  const id = textOf(form, "refund").trim();
-  const note = textOf(form, "note").trim();
+function pendingRefund(version: number, entered: RefundEntered): Pending | null {
+  const id = entered.refund.trim();
+  const note = entered.note.trim();
   const body = refundedBody.safeParse({
     expected_version: version,
     ...(id && { razorpay_refund_id: id }),
@@ -22,17 +22,19 @@ function pendingRefund(version: number, form: FormData): Pending | null {
 }
 
 interface Props {
-  version: number;
+  step: Extract<FormStep, { kind: "refund" }>;
   onStep: (step: Step) => void;
 }
 
-export function RefundForm({ version, onStep }: Props) {
+export function RefundForm({ step, onStep }: Props) {
   const [problem, setProblem] = useState(false);
   const submit = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const pending = pendingRefund(version, new FormData(event.currentTarget));
+    const form = new FormData(event.currentTarget);
+    const entered = { refund: textOf(form, "refund"), note: textOf(form, "note") };
+    const pending = pendingRefund(step.version, entered);
     setProblem(!pending);
-    if (pending) onStep({ kind: "confirm", pending });
+    if (pending) onStep({ kind: "confirm", pending, back: { ...step, entered } });
   };
 
   return (
@@ -42,8 +44,14 @@ export function RefundForm({ version, onStep }: Props) {
         name="refund"
         autoComplete="off"
         maxLength={45}
+        defaultValue={step.entered?.refund}
       />
-      <Field label="Note (optional)" name="note" maxLength={500} />
+      <Field
+        label="Note (optional)"
+        name="note"
+        maxLength={500}
+        defaultValue={step.entered?.note}
+      />
       {problem ? (
         <p role="alert" className="text-label-md text-danger">
           A Razorpay refund ID starts with rfnd_. Check it, or leave it empty.

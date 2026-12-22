@@ -4,7 +4,7 @@ import { formatPaise } from "../../../shared/money.js";
 import { Button, Field } from "../../components/index.js";
 import type { OrderDetail } from "../../data/orders.js";
 import { textOf } from "./formText.js";
-import type { Pending, Step } from "./steps.js";
+import type { CancelEntered, FormStep, Pending, Step } from "./steps.js";
 
 const reasons = [
   { value: "out_of_stock", label: "Out of stock" },
@@ -13,12 +13,16 @@ const reasons = [
   { value: "other", label: "Other" },
 ];
 
-function pendingCancel(order: OrderDetail, version: number, form: FormData): Pending | null {
-  const note = textOf(form, "note").trim();
+function pendingCancel(
+  order: OrderDetail,
+  version: number,
+  entered: CancelEntered,
+): Pending | null {
+  const note = entered.note.trim();
   const body = cancelBody.safeParse({
     expected_version: version,
-    reason: textOf(form, "reason"),
-    restock: form.has("restock"),
+    reason: entered.reason,
+    restock: entered.restock,
     ...(note && { note }),
   });
   if (!body.success) return null;
@@ -37,45 +41,63 @@ function pendingCancel(order: OrderDetail, version: number, form: FormData): Pen
 
 interface Props {
   order: OrderDetail;
-  version: number;
+  step: Extract<FormStep, { kind: "cancel" }>;
   onStep: (step: Step) => void;
 }
 
-export function CancelForm({ order, version, onStep }: Props) {
+function ReasonSelect({ chosen }: { chosen: string }) {
+  return (
+    <label className="flex flex-col gap-gutter-xs text-label-md">
+      Reason
+      <select
+        name="reason"
+        defaultValue={chosen}
+        className="min-h-11 rounded-md border border-outline bg-surface px-gutter-md text-body-md text-on-surface"
+      >
+        <option value="" disabled>
+          Choose a reason
+        </option>
+        {reasons.map((reason) => (
+          <option key={reason.value} value={reason.value}>
+            {reason.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export function CancelForm({ order, step, onStep }: Props) {
   const [problem, setProblem] = useState(false);
   const submit = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const pending = pendingCancel(order, version, new FormData(event.currentTarget));
+    const form = new FormData(event.currentTarget);
+    const entered = {
+      reason: textOf(form, "reason"),
+      note: textOf(form, "note"),
+      restock: form.has("restock"),
+    };
+    const pending = pendingCancel(order, step.version, entered);
     setProblem(!pending);
-    if (pending) onStep({ kind: "confirm", pending });
+    if (pending) onStep({ kind: "confirm", pending, back: { ...step, entered } });
   };
 
   return (
     <form noValidate className="flex flex-col gap-gutter-md" onSubmit={submit}>
-      <label className="flex flex-col gap-gutter-xs text-label-md">
-        Reason
-        <select
-          name="reason"
-          defaultValue=""
-          className="min-h-11 rounded-md border border-outline bg-surface px-gutter-md text-body-md text-on-surface"
-        >
-          <option value="" disabled>
-            Choose a reason
-          </option>
-          {reasons.map((reason) => (
-            <option key={reason.value} value={reason.value}>
-              {reason.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <Field label="Note (optional)" name="note" maxLength={500} hint="Only you see this." />
+      <ReasonSelect chosen={step.entered?.reason ?? ""} />
+      <Field
+        label="Note (optional)"
+        name="note"
+        maxLength={500}
+        hint="Only you see this."
+        defaultValue={step.entered?.note}
+      />
       <label className="flex min-h-11 items-center gap-gutter-sm text-body-md">
         <input
           type="checkbox"
           name="restock"
           className="size-5"
-          defaultChecked={order.fulfillment_status === "unfulfilled"}
+          defaultChecked={step.entered?.restock ?? order.fulfillment_status === "unfulfilled"}
         />
         Put the items back in stock
       </label>

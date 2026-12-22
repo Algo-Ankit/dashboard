@@ -6,6 +6,7 @@ import { formatPhone, refundReason } from "../../../shared/order-text.js";
 import { Button, CopyButton, Field, Tag } from "../../components/index.js";
 import { readRefundsAgain, resolvePayment, type PaymentRow } from "../../data/orders.js";
 import { useStoreIdentity } from "../../data/session.js";
+import { useRefocus } from "../../useRefocus.js";
 import { Checking } from "./Checking.js";
 import { textOf } from "./formText.js";
 import { useWrite } from "./writeStore.js";
@@ -50,6 +51,8 @@ function Resolve({ payment }: { payment: PaymentRow }) {
       return 0;
     },
   });
+  const busy = state === "checking" || state === "unchecked";
+  const content = useRefocus(busy ? state : String(open));
   const confirm = (note: string) => {
     const body = resolveBody.parse({
       razorpay_payment_id: payment.razorpay_payment_id,
@@ -57,36 +60,43 @@ function Resolve({ payment }: { payment: PaymentRow }) {
     });
     void send(0, () => resolvePayment(identity, payment.checkout_id, body));
   };
-  if (state === "checking" || state === "unchecked") {
-    return <Checking state={state} what="payment" onCheck={() => void check()} />;
-  }
   return (
-    <>
-      {notice ? (
-        <p role="alert" className="text-label-lg">
-          {notice.text}
-        </p>
-      ) : null}
-      {open ? (
-        <ResolveForm
-          sending={state === "sending"}
-          onConfirm={confirm}
-          onBack={() => {
-            setOpen(false);
-          }}
-        />
+    <div
+      ref={content}
+      tabIndex={-1}
+      className="flex flex-col gap-gutter-sm rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+    >
+      {busy ? (
+        <Checking state={state} what="payment" onCheck={() => void check()} />
       ) : (
-        <div>
-          <Button
-            onClick={() => {
-              setOpen(true);
-            }}
-          >
-            Mark refunded
-          </Button>
-        </div>
+        <>
+          {notice ? (
+            <p role="alert" className="text-label-lg">
+              {notice.text}
+            </p>
+          ) : null}
+          {open ? (
+            <ResolveForm
+              sending={state === "sending"}
+              onConfirm={confirm}
+              onBack={() => {
+                setOpen(false);
+              }}
+            />
+          ) : (
+            <div>
+              <Button
+                onClick={() => {
+                  setOpen(true);
+                }}
+              >
+                Mark refunded
+              </Button>
+            </div>
+          )}
+        </>
       )}
-    </>
+    </div>
   );
 }
 

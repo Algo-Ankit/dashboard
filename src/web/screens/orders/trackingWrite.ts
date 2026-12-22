@@ -1,12 +1,6 @@
 import { shipBody, trackingBody } from "../../../shared/api/orders.js";
 import type { OrderDetail } from "../../data/orders.js";
-import type { Pending } from "./steps.js";
-
-export interface Entered {
-  courier: string;
-  number: string;
-  link: string;
-}
+import type { Entered, Pending } from "./steps.js";
 
 export type Built = { pending: Pending } | { problem: string };
 
