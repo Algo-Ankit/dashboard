@@ -27,6 +27,40 @@ function enrich(product: ProductRow, cached: ProductMetadata) {
   };
 }
 
+async function readDetails<Snapshot extends { items: ProductRow[] }>(
+  scope: Scope,
+  readSnapshot: (attempt: number) => Promise<Snapshot>,
+  memory: ReturnType<typeof createDetailMemory>,
+  load: (scope: Scope, id: string) => Promise<number>,
+) {
+  let remaining = MAX_NEW_DETAILS;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const snapshot = await readSnapshot(attempt);
+    const rows = new Map(snapshot.items.map((row) => [row.id, row]));
+    const metadata = { stale: false };
+    const detail = await loadDetails(
+      [...rows.keys()],
+      (id) => memory.products.get(scope.storeId, id, rows.get(id)?.version),
+      async (id) => {
+        const row = rows.get(id);
+        if (row === undefined) throw backendError();
+        remaining -= 1;
+        const received = await load(scope, id);
+        if (received !== row.version) metadata.stale = true;
+      },
+      remaining,
+    );
+    if (!metadata.stale) {
+      if (snapshot.items.some((product) => detail.get(product.id) === undefined)) {
+        return { snapshot, items: null, remaining };
+      }
+      const items = snapshot.items.map((product) => enrich(product, detail.get(product.id)));
+      return { snapshot, items, remaining };
+    }
+  }
+  throw backendError();
+}
+
 export function createCatalogReader(
   backend: ReturnType<typeof createBackendClient>,
   memory: ReturnType<typeof createDetailMemory>,
@@ -60,36 +94,23 @@ export function createCatalogReader(
     return request;
   }
 
+  function optionalDetails<Snapshot extends { items: ProductRow[] }>(
+    scope: Scope,
+    readSnapshot: (attempt: number) => Promise<Snapshot>,
+  ) {
+    return readDetails(scope, readSnapshot, memory, load);
+  }
+
   async function details<Snapshot extends { items: ProductRow[] }>(
     scope: Scope,
     readSnapshot: () => Promise<Snapshot>,
   ) {
-    let remaining = MAX_NEW_DETAILS;
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      const snapshot = await readSnapshot();
-      const rows = new Map(snapshot.items.map((row) => [row.id, row]));
-      const metadata = { stale: false };
-      const detail = await loadDetails(
-        [...rows.keys()],
-        (id) => memory.products.get(scope.storeId, id, rows.get(id)?.version),
-        async (id) => {
-          const row = rows.get(id);
-          if (row === undefined) throw backendError();
-          remaining -= 1;
-          const received = await load(scope, id);
-          if (received !== row.version) metadata.stale = true;
-        },
-        remaining,
-      );
-      if (!metadata.stale) {
-        const items = snapshot.items.map((product) => enrich(product, detail.get(product.id)));
-        return { snapshot, items, remaining };
-      }
-    }
-    throw backendError();
+    const result = await optionalDetails(scope, readSnapshot);
+    if (result.items === null) throw backendError();
+    return { ...result, items: result.items };
   }
 
-  return { page, all, details };
+  return { page, all, details, optionalDetails };
 }
 
 export type CatalogReader = ReturnType<typeof createCatalogReader>;

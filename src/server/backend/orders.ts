@@ -10,6 +10,7 @@ export interface Scope {
 
 const nullableString = z.string().nullable();
 const listOrder = orderRow.extend({ status: z.string() });
+export type ListedOrder = z.output<typeof listOrder>;
 const issue = z.object({
   reason: z.string(),
   razorpay_payment_id: z.string(),

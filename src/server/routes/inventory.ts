@@ -19,15 +19,51 @@ function variantKey({ product_id, variant_id }: { product_id: string; variant_id
   return JSON.stringify([product_id, variant_id]);
 }
 
-function runout(item: Item): number {
+export function daysLeft(item: Pick<Item, "available" | "units_7d">): number {
   if (item.units_7d === null || item.units_7d === 0) return Infinity;
-  return item.available / item.units_7d;
+  return (item.available * 7) / item.units_7d;
 }
 
 function compare(left: Item, right: Item): number {
   if (left.track_inventory !== right.track_inventory) return left.track_inventory ? -1 : 1;
   if (!left.track_inventory) return 0;
-  return runout(left) - runout(right) || 0;
+  return daysLeft(left) - daysLeft(right) || 0;
+}
+
+type Products = NonNullable<Awaited<ReturnType<CatalogReader["optionalDetails"]>>["items"]>;
+
+export function inventoryItems(
+  products: Products,
+  pending: string[] | null,
+  recent: string[] | null,
+  lines: Awaited<ReturnType<typeof salesLines>>,
+): Item[] {
+  const sold = unitTotals(pending, lines, variantKey);
+  const week = unitTotals(recent, lines, variantKey);
+  return products
+    .flatMap((product) =>
+      product.variants.map((variant) => {
+        const { variant_id, title, sku, track_inventory, on_hand, reserved, available } = variant;
+        const product_id = product.id;
+        const key = variantKey({ product_id, variant_id });
+        return {
+          product_id,
+          product_title: product.title,
+          variant_id,
+          variant_title: title,
+          sku,
+          image_url: product.image_url,
+          track_inventory,
+          on_hand,
+          reserved,
+          available,
+          version: product.version,
+          units_7d: unitsFor(week, key),
+          sold_not_packed: unitsFor(sold, key),
+        };
+      }),
+    )
+    .sort(compare);
 }
 
 export function inventoryRoute(
@@ -49,33 +85,7 @@ export function inventoryRoute(
           ? [[], []]
           : await Promise.all([pendingOrderIds(sales, scope), recentOrderIds(sales, scope, now)]);
       const lines = await salesLines(sales, scope, [pending, recent], remaining);
-      const sold = unitTotals(pending, lines, variantKey);
-      const week = unitTotals(recent, lines, variantKey);
-      const items = products
-        .flatMap((product) =>
-          product.variants.map((variant) => {
-            const { variant_id, title, sku, track_inventory, on_hand, reserved, available } =
-              variant;
-            const product_id = product.id;
-            const key = variantKey({ product_id, variant_id });
-            return {
-              product_id,
-              product_title: product.title,
-              variant_id,
-              variant_title: title,
-              sku,
-              image_url: product.image_url,
-              track_inventory,
-              on_hand,
-              reserved,
-              available,
-              version: product.version,
-              units_7d: unitsFor(week, key),
-              sold_not_packed: unitsFor(sold, key),
-            };
-          }),
-        )
-        .sort(compare);
+      const items = inventoryItems(products, pending, recent, lines);
       const answer = inventoryAnswer.safeParse({ items, server_time: new Date(now).toISOString() });
       if (!answer.success) throw backendError();
       res.json(answer.data);

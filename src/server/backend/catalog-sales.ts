@@ -5,7 +5,7 @@ import { loadDetails } from "./details.js";
 import type { OrderReader, Scope } from "./orders.js";
 
 type Memory = ReturnType<typeof createDetailMemory>;
-type OrderLine = NonNullable<ReturnType<Memory["orders"]["get"]>>["lines"][number];
+export type SalesLine = NonNullable<ReturnType<Memory["orders"]["get"]>>["lines"][number];
 type Order = Awaited<ReturnType<OrderReader["orders"]>>[number];
 
 export interface SalesSources {
@@ -71,7 +71,7 @@ export function salesLines(
 export function unitTotals(
   ids: string[] | null,
   details: Awaited<ReturnType<typeof salesLines>>,
-  keyOf: (line: OrderLine) => string,
+  keyOf: (line: SalesLine) => string,
 ) {
   if (ids === null) return null;
   const counts = new Map<string, number>();
