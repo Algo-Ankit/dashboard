@@ -190,8 +190,8 @@ function variantFor(product: Product, id: string): Variant {
   return variant;
 }
 
-function stockCount(onHand: number, reserved: number) {
-  if (onHand < reserved) throw new FakeError(409, "STOCK_BELOW_RESERVED");
+function stockCount(onHand: number, { on_hand, reserved }: Inventory) {
+  if (onHand < reserved) throw new FakeError(409, "STOCK_BELOW_RESERVED", { on_hand, reserved });
   if (onHand > 1_000_000) {
     throw new FakeError(400, "VALIDATION_ERROR", {
       issues: [{ path: "body.on_hand", message: "Stock exceeds limit" }],
@@ -209,10 +209,11 @@ export function updateStock(
   const product = structuredClone(before);
   const variant = variantFor(product, body.variant_id);
   const previous = variant.inventory;
-  const onHand = "on_hand" in body ? body.on_hand : previous.on_hand + body.delta;
+  const delta = "delta" in body ? body.delta : 0;
+  const onHand = "on_hand" in body ? body.on_hand : previous.on_hand + delta;
   variant.inventory = {
     ...previous,
-    ...stockCount(onHand, previous.reserved),
+    ...stockCount(onHand, previous),
     track_inventory: body.track_inventory ?? previous.track_inventory,
     allow_backorder: body.allow_backorder ?? previous.allow_backorder,
   };
@@ -228,7 +229,7 @@ export function updateStock(
     item.inventory = {
       ...previous,
       reserved: item.inventory.reserved,
-      ...stockCount(count, item.inventory.reserved),
+      ...stockCount(count, item.inventory),
     };
     restored.version += 1;
     restored.updated_at = stamp(state);

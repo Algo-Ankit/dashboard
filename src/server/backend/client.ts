@@ -1,9 +1,15 @@
 import type { z } from "zod";
 import { errorEnvelope } from "../../shared/api/errors.js";
-import { readJson } from "./body.js";
+import { OversizedBackendBody, readJson } from "./body.js";
 import { ApiError, backendError, translateError } from "./errors.js";
 
 export { ApiError, backendError };
+
+export class ListLimitError extends ApiError {
+  constructor() {
+    super(502, { code: "BACKEND_ERROR", message: "Backend request failed", details: null });
+  }
+}
 
 interface BackendAddress {
   backendUrl: string;
@@ -66,6 +72,7 @@ function parsedAnswer<Schema extends z.ZodType>(
 }
 
 function canRetry(response: Response | undefined, error: unknown): boolean {
+  if (error instanceof OversizedBackendBody) return false;
   if (response === undefined) return true;
   if (response.status >= 300 && response.status < 400) return false;
   if (!(error instanceof ApiError)) return true;
@@ -108,5 +115,5 @@ export async function readList<Item>(
     if (seen.has(cursor)) throw backendError();
     seen.add(cursor);
   }
-  throw backendError();
+  throw new ListLimitError();
 }

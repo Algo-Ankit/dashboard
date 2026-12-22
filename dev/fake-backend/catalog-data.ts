@@ -26,7 +26,7 @@ export interface Product {
   is_deleted: boolean;
   version: number;
   categories: string[];
-  attributes: { key: string; value: string; unit: string | null }[];
+  attributes: { key: string; value: string | number | boolean; unit: string | null }[];
   option_definitions: { name: string; values: string[] }[];
   variants: Variant[];
   media: {
