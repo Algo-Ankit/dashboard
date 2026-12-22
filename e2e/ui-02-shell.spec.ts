@@ -26,10 +26,10 @@ const summary = (toPack: number) => ({
 test("a screen that is off has no navigation item and its address is not found", async ({
   page,
 }) => {
-  await page.goto("/dashboard/orders");
+  await page.goto("/dashboard/insights");
   await signIn(page);
   await expect(page.getByRole("heading", { name: "Not found" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /^Orders/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /^Insights/ })).toHaveCount(0);
 });
 
 test.describe("on a PC", () => {
@@ -45,7 +45,8 @@ test.describe("on a PC", () => {
       await nav(page)
         .getByRole("link", { name: new RegExp(`^${section}`) })
         .click();
-      await expect(page.getByRole("heading", { name: section, level: 1 })).toBeVisible();
+      const heading = section === "Orders" ? /to pack/ : section;
+      await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
       await expect(
         nav(page).getByRole("link", { name: new RegExp(`^${section}`) }),
       ).toHaveAttribute("aria-current", "page");
@@ -251,7 +252,7 @@ for (const viewport of viewports) {
       test("fits, is accessible and is screenshotted", async ({ page }) => {
         await allScreensOn(page);
         await page.route("**/api/dashboard/orders/summary", (route) => route.fulfill(summary(7)));
-        await open(page, "/dashboard/orders");
+        await open(page, "/dashboard/shipping");
         await expect(ordersLink(page)).toHaveAccessibleName("Orders 7 to pack");
         await page.evaluate(() => document.fonts.ready.then(() => undefined));
         expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);

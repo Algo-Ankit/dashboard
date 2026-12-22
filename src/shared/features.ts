@@ -3,7 +3,7 @@ export type Screen =
 
 export const FEATURES: Record<Screen, "on" | "off"> = {
   home: "off",
-  orders: "off",
+  orders: "on",
   products: "off",
   categories: "off",
   inventory: "off",

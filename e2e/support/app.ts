@@ -3,12 +3,14 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { test as base, expect, type Page } from "@playwright/test";
 import { createFakeBackend } from "../../dev/fake-backend/app.ts";
+import { seedOrder, type Order } from "../../dev/fake-backend/orders-data.ts";
 import { createApp } from "../../src/server/app.js";
 
 export interface TestApp {
   url: string;
   fake: ReturnType<typeof createFakeBackend>;
   advance: (milliseconds: number) => void;
+  now: () => number;
 }
 
 const START = Date.parse("2026-01-02T12:00:00.000Z");
@@ -52,6 +54,7 @@ export const test = base.extend<{ app: TestApp }>({
     await use({
       url,
       fake,
+      now,
       advance: (milliseconds) => {
         time += milliseconds;
       },
@@ -75,4 +78,36 @@ export async function signIn(page: Page, email = "first@fake.test"): Promise<voi
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("fake-owner");
   await page.getByRole("button", { name: "Log in" }).click();
+}
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
+export function shopOf(app: TestApp, email = "first@fake.test") {
+  const id = app.fake.state.accounts.get(email)?.stores[0]?.id ?? "";
+  const shop = app.fake.state.shops.get(id);
+  if (!shop) throw new Error("Missing fake shop");
+  return shop;
+}
+
+export function addOrder(
+  app: TestApp,
+  number: number,
+  age: { hours?: number; minutes?: number },
+  change: (order: Order) => void = () => undefined,
+): Order {
+  const shop = shopOf(app);
+  const product = [...shop.products.values()][0];
+  if (!product) throw new Error("Missing fake product");
+  const paidAt = app.now() - (age.hours ?? 0) * HOUR - (age.minutes ?? 0) * MINUTE;
+  const order = seedOrder(product, app.fake.state.uid, paidAt, number);
+  change(order);
+  shop.orders.set(order.order_id, order);
+  return order;
+}
+
+export function customer(order: Order, name: string | null, city: string): void {
+  order.customer.name = name;
+  order.shipping_address.city = city;
+  if (name) order.shipping_address.full_name = name;
 }
