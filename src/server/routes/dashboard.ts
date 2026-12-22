@@ -12,6 +12,7 @@ import { orderRoutes, type SignedIn } from "./order-routes.js";
 import type { Route } from "./route.js";
 import { categoryRoutes } from "./category-routes.js";
 import { shippingChargeRoutes } from "./shipping-charge.js";
+import { stockRoute } from "./stock.js";
 
 interface Dependencies {
   detailMemory?: ReturnType<typeof createDetailMemory>;
@@ -183,6 +184,7 @@ function dashboard(config: ServerConfig, dependencies: Dependencies) {
     ...shippingChargeRoutes(backend, signedIn),
     ...productRoutes(backend, signedIn),
     ...categoryRoutes(backend, signedIn),
+    stockRoute(backend, signedIn),
   ];
   return { routes, token, forget: sessions.forget };
 }

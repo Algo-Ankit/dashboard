@@ -1,0 +1,77 @@
+import { afterEach, expect, it } from "vitest";
+import { dashboardHarness, type Harness } from "../../../dev/fake-backend/dashboard-harness.js";
+import { errorEnvelope } from "../../shared/api/errors.js";
+
+let harness: Harness;
+afterEach(async () => {
+  await harness.close();
+});
+
+const codeOf = (body: unknown) => errorEnvelope.parse(body).error.code;
+
+async function stock() {
+  harness = await dashboardHarness();
+  const { owner } = harness;
+  const product = owner.shop.products.values().next().value;
+  const variant = product?.variants[0];
+  if (product === undefined || variant === undefined) throw new Error("Missing fake stock");
+  const path = `/inventory/${product.id}/${variant.variant_id}`;
+  return { owner, product, variant, path };
+}
+
+it("refuses Set to after a sale changes on-hand without changing the version", async () => {
+  const { owner, product, variant, path } = await stock();
+  const seen_on_hand = variant.inventory.on_hand;
+  variant.inventory.on_hand -= 1;
+  variant.inventory.available -= 1;
+  const result = await owner.patch(path, {
+    expected_version: product.version,
+    on_hand: 8,
+    seen_on_hand,
+  });
+  expect(result.status).toBe(409);
+  expect(errorEnvelope.parse(result.body).error).toMatchObject({
+    code: "STOCK_CHANGED",
+    details: { on_hand: 11, reserved: 2 },
+  });
+  expect(harness.requested().filter((path) => path.endsWith("/stock"))).toEqual([]);
+  expect(variant.inventory.on_hand).toBe(11);
+});
+
+it("sets observed stock, protects reserved units and lets only one versioned writer succeed", async () => {
+  const { owner, path } = await stock();
+  const below = await owner.patch(path, { expected_version: 1, on_hand: 1, seen_on_hand: 12 });
+  expect(below.status).toBe(409);
+  expect(errorEnvelope.parse(below.body).error).toMatchObject({
+    code: "STOCK_BELOW_RESERVED",
+    details: { on_hand: 12, reserved: 2 },
+  });
+  expect(
+    await owner.patch(path, { expected_version: 1, on_hand: 8, seen_on_hand: 12 }),
+  ).toMatchObject({ status: 200, body: { on_hand: 8, reserved: 2, available: 6, version: 2 } });
+  const before = harness.requested().filter((url) => /\/products\/[^/]+$/.test(url)).length;
+  const both = await Promise.all([
+    owner.patch(path, { expected_version: 2, delta: 2 }),
+    owner.patch(path, { expected_version: 2, delta: 2 }),
+  ]);
+  const passed = both.find((response) => response.status === 200);
+  const failed = both.find((response) => response.status === 409);
+  expect(passed?.body).toMatchObject({ on_hand: 10, version: 3 });
+  expect(codeOf(failed?.body)).toBe("VERSION_CONFLICT");
+  expect(harness.requested().filter((url) => /\/products\/[^/]+$/.test(url))).toHaveLength(before);
+});
+it("refuses stock writes for archived products and products owned by another store", async () => {
+  const { owner, product, path } = await stock();
+  const body = { expected_version: 1, on_hand: 8, seen_on_hand: 12 };
+  const other = await harness.signIn("second@fake.test");
+  const unavailable = await other.patch(path, body);
+  expect(unavailable.status).toBe(404);
+  expect(codeOf(unavailable.body)).toBe("PRODUCT_NOT_FOUND");
+  product.status = "archived";
+  product.is_deleted = true;
+  for (const input of [body, { expected_version: 1, delta: 1 }]) {
+    const result = await owner.patch(path, input);
+    expect(result.status).toBe(409);
+    expect(codeOf(result.body)).toBe("PRODUCT_ARCHIVED");
+  }
+});
