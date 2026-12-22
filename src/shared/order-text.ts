@@ -99,7 +99,9 @@ export function restockText(line: Item & { restocked_quantity: number }, restock
   const lost = line.quantity - back;
   const parts = [
     back > 0 ? `${String(back)} put back in stock` : "",
-    lost > 0 ? `${String(lost)} could not be put back, correct it in Inventory if you count its stock` : "",
+    lost > 0
+      ? `${String(lost)} could not be put back, correct it in Inventory if you count its stock`
+      : "",
   ];
   return `${name}: ${parts.filter(Boolean).join(", ")}`;
 }
