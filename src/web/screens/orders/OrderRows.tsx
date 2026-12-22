@@ -40,14 +40,16 @@ const columns = [
   "Waiting time",
 ];
 const cell = "px-gutter-sm py-gutter-md first:pl-gutter-lg last:pr-gutter-lg last:text-right";
+const unbroken = `${cell} whitespace-nowrap`;
+const short = new Set(["Order #", "Total", "Payment"]);
 
 export function OrderTable({ rows, tab, now }: Props) {
   return (
-    <table className="w-full border-collapse text-left text-body-md">
+    <table className="w-full border-collapse text-left text-body-md [overflow-wrap:break-word]">
       <thead>
         <tr className="border-b border-outline-subtle text-label-md text-muted">
           {columns.map((column) => (
-            <th key={column} scope="col" className={cell}>
+            <th key={column} scope="col" className={short.has(column) ? unbroken : cell}>
               {column}
             </th>
           ))}
@@ -59,16 +61,16 @@ export function OrderTable({ rows, tab, now }: Props) {
           return (
             <tr key={order.order_id}>
               <td className={cell}>{photo(order)}</td>
-              <td className={cell}>
+              <td className={unbroken}>
                 <OrderLink order={order} tab={tab} />
               </td>
               <td className={cell}>{name}</td>
               <td className={`${cell} text-muted`}>{city}</td>
               <td className={cell}>{items}</td>
-              <td className={`${cell} text-label-md tabular-nums`}>
+              <td className={`${unbroken} text-label-md tabular-nums`}>
                 {formatPaise(order.total_paise)}
               </td>
-              <td className={cell}>
+              <td className={unbroken}>
                 <PaymentTag status={order.payment_status} />
               </td>
               <td className={cell}>{fulfillmentLabel(order.fulfillment_status)}</td>

@@ -89,7 +89,9 @@ export function itemsText(first: Item | null, lineCount: number | null): string 
 
 export function searchProblem(text: string): string | null {
   const digits = text.replace(/[\s#-]/g, "").replace(/^(?:\+91|0)/, "");
-  return /^\d{0,12}$/.test(digits) ? null : "Search by order number or full phone number.";
+  return text === "" || /^\d{1,12}$/.test(digits)
+    ? null
+    : "Search by order number or full phone number.";
 }
 
 export function restockText(line: Item & { restocked_quantity: number }, restock: boolean): string {

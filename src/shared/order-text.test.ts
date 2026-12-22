@@ -72,7 +72,7 @@ describe("searchProblem", () => {
   });
 
   it("explains how to search otherwise", () => {
-    for (const text of ["Meera", "10a7", "1234567890123"]) {
+    for (const text of ["Meera", "10a7", "1234567890123", "0", "#", "+91", "-"]) {
       expect(searchProblem(text)).toBe("Search by order number or full phone number.");
     }
   });
