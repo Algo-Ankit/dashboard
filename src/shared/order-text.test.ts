@@ -89,10 +89,10 @@ describe("restockText", () => {
 
   it("says what could not be put back, in part or in full", () => {
     expect(restockText(line, true)).toBe(
-      "Basket: 3 could not be put back, correct it in Inventory",
+      "Basket: 3 could not be put back, correct it in Inventory if you count its stock",
     );
     expect(restockText({ ...line, restocked_quantity: 1 }, true)).toBe(
-      "Basket: 1 put back in stock, 2 could not be put back, correct it in Inventory",
+      "Basket: 1 put back in stock, 2 could not be put back, correct it in Inventory if you count its stock",
     );
   });
 
