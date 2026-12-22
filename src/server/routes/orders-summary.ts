@@ -1,15 +1,13 @@
 import { ordersSummaryAnswer } from "../../shared/api/orders.js";
 import { orderClock } from "../../shared/clock.js";
 import { backendError } from "../backend/client.js";
-import type { createOrderReader } from "../backend/orders.js";
+import type { OrderReader, Scope } from "../backend/orders.js";
+import { openPayments } from "./open-payments.js";
 
-type Reader = ReturnType<typeof createOrderReader>;
-type Scope = Parameters<Reader["orders"]>[0];
-
-export async function ordersSummary(reader: Reader, scope: Scope, now: () => number) {
+export async function ordersSummary(reader: OrderReader, scope: Scope, now: () => number) {
   const [orders, cancelled, refunds] = await Promise.all([
-    reader.orders(scope, "paid"),
-    reader.orders(scope, "refund_pending"),
+    reader.orders(scope, { payment_status: "paid", fulfillment_status: "unfulfilled" }),
+    reader.orders(scope, { payment_status: "refund_pending" }),
     reader.refunds(scope),
   ]);
   const time = now();
@@ -29,11 +27,7 @@ export async function ordersSummary(reader: Reader, scope: Scope, now: () => num
     answer.waiting_paise += order.total_paise;
   }
   answer.refunds = cancelled.filter((order) => order.payment_status === "refund_pending").length;
-  for (const checkout of refunds) {
-    answer.refunds += checkout.issues.filter(
-      (issue) => issue.reason !== "order_cancelled" && issue.resolved_at === null,
-    ).length;
-  }
+  answer.refunds += openPayments(refunds).length;
   const validated = ordersSummaryAnswer.safeParse(answer);
   if (!validated.success) throw backendError();
   return validated.data;

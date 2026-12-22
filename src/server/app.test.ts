@@ -133,6 +133,7 @@ describe("loadConfig", () => {
     BACKEND_URL: "https://backend.example",
     BACKEND_ORIGIN: "https://allowed.example",
     PUBLIC_ORIGIN: "https://dashboard.example",
+    TRUST_PROXY_HOPS: "1",
   };
 
   it("never enables the preview in production", () => {
@@ -146,6 +147,16 @@ describe("loadConfig", () => {
     expect(loadConfig({}).port).toBe(4000);
     expect(() => loadConfig({ PORT: "abc" })).toThrow();
     expect(() => loadConfig({ NODE_ENV: "staging" })).toThrow();
+  });
+
+  it("makes production say how many proxies are in front of it", () => {
+    for (const value of [undefined, "", "  "]) {
+      expect(() => loadConfig({ ...production, TRUST_PROXY_HOPS: value })).toThrow(
+        "TRUST_PROXY_HOPS is required in production",
+      );
+    }
+    expect(loadConfig({ ...production, TRUST_PROXY_HOPS: "0" }).trustProxyHops).toBe(0);
+    expect(loadConfig({}).trustProxyHops).toBe(0);
   });
 
   it("requires HTTPS production addresses and validates trusted proxy hops", () => {

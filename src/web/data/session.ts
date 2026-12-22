@@ -53,3 +53,8 @@ export async function signOut(): Promise<void> {
   queryClient.removeQueries({ queryKey: [STORE_KEY] });
   await queryClient.resetQueries({ queryKey: SESSION_KEY });
 }
+
+export function useStoreIdentity(): string {
+  const { data } = useSession();
+  return data ? identityOf(data) : "";
+}

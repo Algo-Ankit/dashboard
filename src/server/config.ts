@@ -8,7 +8,10 @@ const envSchema = z.object({
   BACKEND_ORIGIN: z.url().optional(),
   PUBLIC_ORIGIN: z.url().optional(),
   STOREFRONT_URL_TEMPLATE: z.string().includes("{slug}").optional(),
-  TRUST_PROXY_HOPS: z.coerce.number().int().nonnegative().default(0),
+  TRUST_PROXY_HOPS: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.coerce.number().int().nonnegative().optional(),
+  ),
 });
 
 export interface ServerConfig {
@@ -42,6 +45,13 @@ function address(
   return url.origin;
 }
 
+function proxyHops(value: number | undefined, production: boolean): number {
+  if (value === undefined && production) {
+    throw new Error("TRUST_PROXY_HOPS is required in production");
+  }
+  return value ?? 0;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv): ServerConfig {
   const parsed = envSchema.parse(env);
   const production = parsed.NODE_ENV === "production";
@@ -65,7 +75,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): ServerConfig {
       production,
     ),
     storefrontUrlTemplate,
-    trustProxyHops: parsed.TRUST_PROXY_HOPS,
+    trustProxyHops: proxyHops(parsed.TRUST_PROXY_HOPS, production),
   };
 }
 

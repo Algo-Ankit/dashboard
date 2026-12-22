@@ -3,12 +3,25 @@ import { FakeError, fromMap } from "./http.ts";
 import { createRefund, type CancelReason, type Order, type RefundItem } from "./orders-data.ts";
 import type { Shop } from "./state.ts";
 
-const expected = { expected_version: z.int().min(1) };
-const courier = z.string().trim().min(1).max(100);
-const awb = z.string().trim().min(1).max(64);
-const https = z.url({ protocol: /^https$/ }).max(500);
-const note = z.string().max(500);
-const refundReference = z.string().regex(/^rfnd_[A-Za-z0-9]+$/);
+const expected = { expected_version: z.int().min(0) };
+const plain = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .refine((value) => !/\p{Cc}/u.test(value), "Must not contain control characters");
+const courier = plain(100);
+const awb = plain(64);
+const https = z
+  .url({ protocol: /^https$/ })
+  .max(500)
+  .refine((value) => {
+    const url = URL.parse(value);
+    return !/[\s\p{Cc}]/u.test(value) && url?.username === "" && url.password === "";
+  }, "Must be an https:// link");
+const note = z.string().trim().min(1).max(500);
+const refundReference = z.string().regex(/^rfnd_[A-Za-z0-9]{6,40}$/);
 
 export const shipBody = z.strictObject({
   ...expected,
@@ -37,8 +50,8 @@ export const refundedBody = z.strictObject({
   note: note.optional(),
 });
 export const resolveBody = z.strictObject({
-  razorpay_payment_id: z.string().regex(/^pay_[A-Za-z0-9]+$/),
-  note: note.optional(),
+  razorpay_payment_id: z.string().regex(/^pay_[A-Za-z0-9]{6,40}$/),
+  note: note.nullable().optional(),
 });
 
 type Event = Order["status_history"][number]["event"];
@@ -67,11 +80,6 @@ function record(
   });
 }
 
-export function version(order: Order, expectedVersion: number): void {
-  if (order.version !== expectedVersion)
-    throw new FakeError(409, "VERSION_CONFLICT", { current_version: order.version });
-}
-
 function invalid(order: Order): never {
   throw new FakeError(409, "INVALID_TRANSITION", {
     status: order.status,
@@ -81,13 +89,34 @@ function invalid(order: Order): never {
   });
 }
 
-function allowPaid(order: Order, states: Order["fulfillment_status"][]): void {
-  if (order.payment_status !== "paid" || !states.includes(order.fulfillment_status)) invalid(order);
+const allowed = {
+  ship: { payment: "paid", from: ["unfulfilled"] },
+  tracking: { payment: "paid", from: ["shipped"] },
+  deliver: { payment: "paid", from: ["unfulfilled", "shipped"] },
+  cancel: { payment: "paid", from: ["unfulfilled", "shipped"] },
+  "mark-refunded": { payment: "refund_pending", from: ["cancelled"] },
+} satisfies Record<
+  string,
+  { payment: Order["payment_status"]; from: Order["fulfillment_status"][] }
+>;
+
+export type Rule = keyof typeof allowed;
+
+function allow(order: Order, rule: Rule): void {
+  const { payment, from } = allowed[rule];
+  const states: string[] = from;
+  if (order.payment_status !== payment || !states.includes(order.fulfillment_status))
+    invalid(order);
+}
+
+export function guard(order: Order, rule: Rule, expectedVersion: number): void {
+  allow(order, rule);
+  if (order.version !== expectedVersion)
+    throw new FakeError(409, "VERSION_CONFLICT", { current_version: order.version });
 }
 
 export function ship(action: Action, body: z.output<typeof shipBody>) {
   const { order, at } = action;
-  allowPaid(order, ["unfulfilled"]);
   order.tracking = {
     courier_partner: body.courier_partner,
     awb_number: body.awb_number,
@@ -102,9 +131,10 @@ export function ship(action: Action, body: z.output<typeof shipBody>) {
 
 export function tracking(action: Action, body: z.output<typeof trackingBody>) {
   const { order } = action;
-  allowPaid(order, ["shipped"]);
   if (order.tracking === null) invalid(order);
   const { expected_version: _version, ...changes } = body;
+  const current: Record<string, unknown> = { ...order.tracking };
+  if (Object.entries(changes).every(([field, value]) => current[field] === value)) return order;
   order.tracking = {
     courier_partner: changes.courier_partner ?? order.tracking.courier_partner,
     awb_number: changes.awb_number ?? order.tracking.awb_number,
@@ -117,7 +147,6 @@ export function tracking(action: Action, body: z.output<typeof trackingBody>) {
 
 export function deliver(action: Action) {
   const { order, at } = action;
-  allowPaid(order, ["unfulfilled", "shipped"]);
   const from = order.fulfillment_status;
   order.delivered_at = at;
   order.fulfillment_status = "delivered";
@@ -156,9 +185,20 @@ function restockLines(shop: Shop, order: Order) {
   });
 }
 
+function recordRefund(shop: Shop, refund: RefundItem): "recorded" | "not_recorded" {
+  const current = shop.refunds.get(refund.checkout_id);
+  if (current === undefined) {
+    shop.refunds.set(refund.checkout_id, refund);
+    return "recorded";
+  }
+  const payments = new Set(current.issues.map((issue) => issue.razorpay_payment_id));
+  const added = refund.issues.filter((issue) => !payments.has(issue.razorpay_payment_id));
+  current.issues.push(...added);
+  return added.length > 0 ? "recorded" : "not_recorded";
+}
+
 export function cancel(action: Action, body: z.output<typeof cancelBody>) {
   const { order, shop, at } = action;
-  allowPaid(order, ["unfulfilled", "shipped"]);
   const from = order.fulfillment_status;
   const restock = body.restock ?? from === "unfulfilled";
   order.status = "cancelled";
@@ -172,10 +212,9 @@ export function cancel(action: Action, body: z.output<typeof cancelBody>) {
     restock,
   };
   const result = restock ? restockLines(shop, order) : [];
-  const refund = createRefund(order, "order_cancelled", at);
-  shop.refunds.set(refund.checkout_id, refund);
+  const refundIssue = recordRefund(shop, createRefund(order, "order_cancelled", at));
   record(action, "cancelled", from, body.note === undefined ? undefined : { note: body.note });
-  return { ...order, restock: result, refund_issue: refund.issues[0] };
+  return { ...order, restock: result, refund_issue: refundIssue };
 }
 
 function markIssue(action: Action, issue: RefundItem, noteText: string | null) {
@@ -192,8 +231,7 @@ export function markRefunded(
   body: { razorpay_refund_id?: string | undefined; note?: string | undefined },
 ) {
   const { order, shop, actor, at } = action;
-  if (order.fulfillment_status !== "cancelled" || order.payment_status !== "refund_pending")
-    invalid(order);
+  allow(order, "mark-refunded");
   order.payment_status = "refunded";
   order.refunded_at = at;
   order.refunds.push({
@@ -226,7 +264,7 @@ export function resolve(
   if (issue.resolved_at !== null) throw new FakeError(409, "REFUND_ALREADY_RESOLVED");
   if (issue.reason === "order_cancelled" && refund.order_id !== null) {
     const order = fromMap(shop.orders, refund.order_id, "ORDER_NOT_FOUND");
-    markRefunded({ ...context, order, shop }, body.note === undefined ? {} : { note: body.note });
+    markRefunded({ ...context, order, shop }, body.note == null ? {} : { note: body.note });
   } else {
     issue.resolved_at = context.at;
     issue.resolved_by = context.actor;

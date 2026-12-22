@@ -35,6 +35,12 @@ const product = {
 };
 
 describe("detail memory", () => {
+  it("keeps a product the backend has never changed, which is at version 0", () => {
+    const memory = createDetailMemory();
+    memory.products.remember("store-one", { ...product, version: 0 });
+    expect(memory.products.get("store-one", product.id, 0)).toMatchObject({ title: "Basket" });
+  });
+
   it("isolates equal identifiers in two stores and retains only the detail projection", () => {
     const memory = createDetailMemory();
     memory.orders.remember("store-one", order);
