@@ -2,6 +2,7 @@ import express, { type Request, type RequestHandler, type Response, type Router 
 import { z } from "zod";
 import { signInBody } from "../../shared/api/session.js";
 import { ApiError, createBackendClient } from "../backend/client.js";
+import { productRoutes } from "./product-routes.js";
 import { createDetailMemory } from "../backend/detail-memory.js";
 import { createOrderReader } from "../backend/orders.js";
 import type { ServerConfig } from "../config.js";
@@ -18,7 +19,13 @@ interface Dependencies {
   log?: (line: string) => void;
 }
 
-const parseJson = express.json({ limit: 65_536 });
+const jsonBodies = new WeakSet();
+const parseJson = express.json({
+  limit: 65_536,
+  verify(req, _res, bytes) {
+    if (bytes.length > 0) jsonBodies.add(req);
+  },
+});
 const empty = z.strictObject({});
 
 function failure(status: number, code: string, message: string): ApiError {
@@ -92,7 +99,10 @@ function mount(router: Router, routes: Route[], origin: string): void {
   for (const route of routes) {
     const guards = route.method === "get" ? [] : [writeGuards(origin), parseJson];
     router[route.method](route.path, recordRoute(route), ...guards, async (req, res) => {
-      empty.parse(req.query);
+      if (route.allowQuery !== true) empty.parse(req.query);
+      if (route.noBody === true && jsonBodies.has(req)) {
+        throw failure(400, "VALIDATION_ERROR", "Invalid request");
+      }
       await route.handle(req, res);
     });
   }
@@ -170,6 +180,7 @@ function dashboard(config: ServerConfig, dependencies: Dependencies) {
     },
     ...orderRoutes({ reader: orders, memory, now }, signedIn),
     ...shippingChargeRoutes(backend, signedIn),
+    ...productRoutes(backend, signedIn),
   ];
   return { routes, token, forget: sessions.forget };
 }

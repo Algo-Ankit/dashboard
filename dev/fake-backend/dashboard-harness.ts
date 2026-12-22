@@ -45,6 +45,8 @@ async function signedInSeller(app: Agent, state: State, email: string) {
       app.patch(url(path)).set("Cookie", cookie).set("Origin", origin).send(body),
     put: (path: string, body: object) =>
       app.put(url(path)).set("Cookie", cookie).set("Origin", origin).send(body),
+    delete: (path: string) =>
+      app.delete(url(path)).set("Cookie", cookie).set("Origin", origin).type("json"),
   };
 }
 
