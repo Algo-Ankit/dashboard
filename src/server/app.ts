@@ -6,9 +6,19 @@ import { securityHeaders } from "./security.js";
 export interface AppOptions {
   webRoot: string;
   previewEnabled: boolean;
+  trustProxyHops?: number;
 }
 
 const ONE_YEAR_SECONDS = 31_536_000;
+const APP_PAGES = [
+  "sign-in",
+  "orders",
+  "products",
+  "categories",
+  "inventory",
+  "insights",
+  "shipping",
+];
 
 function cacheControlFor(filePath: string): string {
   const normalized = filePath.replaceAll("\\", "/");
@@ -17,9 +27,10 @@ function cacheControlFor(filePath: string): string {
     : "no-cache";
 }
 
-export function createApp({ webRoot, previewEnabled }: AppOptions): Express {
+export function createApp({ webRoot, previewEnabled, trustProxyHops = 0 }: AppOptions): Express {
   const app = express();
   app.disable("x-powered-by");
+  app.set("trust proxy", trustProxyHops);
   app.use(securityHeaders);
 
   app.get(HEALTH_PATH, (_req, res) => {
@@ -32,7 +43,7 @@ export function createApp({ webRoot, previewEnabled }: AppOptions): Express {
     res.sendFile(path.join(webRoot, "index.html"));
   };
 
-  app.get([BASE_PATH, `${BASE_PATH}/`], sendIndex);
+  app.get([BASE_PATH, ...APP_PAGES.map((page) => `${BASE_PATH}/${page}`)], sendIndex);
   if (previewEnabled) {
     app.get(PREVIEW_PATH, sendIndex);
   }

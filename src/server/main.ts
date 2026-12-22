@@ -4,7 +4,7 @@ import { loadConfig } from "./config.js";
 
 const config = loadConfig(process.env);
 const webRoot = path.resolve(import.meta.dirname, "../web");
-const app = createApp({ webRoot, previewEnabled: config.previewEnabled });
+const app = createApp({ webRoot, ...config });
 
 app.listen(config.port, () => {
   process.stdout.write(`dashboard listening on ${String(config.port)}\n`);
