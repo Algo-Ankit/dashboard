@@ -8,7 +8,7 @@ import {
   type Scope,
   uniqueOrders,
 } from "../backend/orders.js";
-import { openPayments } from "./open-payments.js";
+import { refundEntries } from "./refund-entries.js";
 
 export function pendingOrders(reader: OrderReader, scope: Scope) {
   const fields = { payment_status: "paid", fulfillment_status: "unfulfilled" };
@@ -43,9 +43,7 @@ export async function ordersSummary(reader: OrderReader, scope: Scope, now: () =
     to_pack: totals.count,
     late: totals.late_count,
     waiting_paise: totals.value_paise,
-    refunds:
-      cancelled.filter((order) => order.payment_status === "refund_pending").length +
-      openPayments(refunds).length,
+    refunds: new Set(refundEntries(cancelled, refunds).map(({ id }) => id)).size,
     server_time: new Date(time).toISOString(),
   };
   const validated = ordersSummaryAnswer.safeParse(answer);
