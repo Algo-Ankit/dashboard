@@ -29,7 +29,7 @@ export const orderRow = z.object({
   created_at: instant,
 });
 
-const orderItem = orderRow.extend({
+export const orderItem = orderRow.extend({
   kind: z.literal("order").optional(),
   bookable_at: instant,
   city: text,

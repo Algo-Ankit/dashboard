@@ -6,10 +6,26 @@ type Backend = ReturnType<typeof createBackendClient>;
 export interface Scope {
   sessionId: string;
   storeId: string;
+  claimFigureRead?: () => void;
 }
 
 const nullableString = z.string().nullable();
 const listOrder = orderRow.extend({ status: z.string() });
+export type ListedOrder = z.output<typeof listOrder>;
+
+export function uniqueOrders(orders: ListedOrder[]) {
+  return [...new Map(orders.map((order) => [order.order_id, order])).values()];
+}
+
+export function sale(order: ListedOrder) {
+  return order.status !== "cancelled" && order.fulfillment_status !== "cancelled";
+}
+
+export function pendingSale(order: ListedOrder) {
+  return (
+    sale(order) && order.payment_status === "paid" && order.fulfillment_status === "unfulfilled"
+  );
+}
 const issue = z.object({
   reason: z.string(),
   razorpay_payment_id: z.string(),
@@ -65,7 +81,8 @@ export function createOrderReader(backend: Backend) {
     },
     async detail(scope: Scope, orderId: string) {
       const path = `/admin/orders/${orderId}`;
-      return (await backend({ path, schema: orderDetailFields, scope })).body;
+      const schema = orderDetailFields.refine((order) => order.order_id === orderId);
+      return (await backend({ path, schema, scope })).body;
     },
     async act(
       scope: Scope,

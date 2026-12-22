@@ -8,7 +8,10 @@ import {
   unitTotals,
 } from "../backend/catalog-sales.js";
 import { backendError, type createBackendClient } from "../backend/client.js";
+import { createFigureReadScope } from "../backend/figure-budget.js";
 import { categoryRoutes } from "./category-routes.js";
+import { homeRoute } from "./home.js";
+import { insightsRoute } from "./insights.js";
 import { inventoryRoute } from "./inventory.js";
 import type { SignedIn } from "./order-routes.js";
 import { productRoutes } from "./product-routes.js";
@@ -63,6 +66,11 @@ export function catalogRoutes(
   signedIn: SignedIn,
 ): Route[] {
   const catalog = createCatalogReader(backend, sales.memory);
+  const figureScope = createFigureReadScope(sales.now);
+  const signedInForFigures: SignedIn = async (req) => {
+    const seller = await signedIn(req);
+    return { ...seller, scope: figureScope(seller.scope) };
+  };
   return [
     listing(catalog, sales, signedIn),
     summary(catalog, signedIn),
@@ -70,5 +78,7 @@ export function catalogRoutes(
     ...categoryRoutes(backend, signedIn),
     stockRoute(backend, signedIn),
     inventoryRoute(catalog, sales, signedIn),
+    homeRoute(backend, catalog, sales, signedInForFigures),
+    insightsRoute(catalog, sales, signedInForFigures),
   ];
 }

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { z } from "zod";
 import {
   dashboardHarness,
   HOUR,
@@ -254,8 +255,8 @@ describe("search text", () => {
 });
 
 describe("refunds tab", () => {
-  async function seed() {
-    const { addOrder, owner } = await start();
+  async function seed(options?: Parameters<typeof start>[0]) {
+    const { addOrder, owner } = await start(options);
     const at = (age: number) => new Date(NOW - age).toISOString();
     const pending = addOrder(3 * HOUR, (order) => {
       order.fulfillment_status = "cancelled";
@@ -290,6 +291,29 @@ describe("refunds tab", () => {
     expect(answer.items[1]).toMatchObject({ kind: "order", order_id: pending.order_id });
     const summary = await harness.owner.get("/orders/summary");
     expect(summary.body).toMatchObject({ refunds: 2 });
+  });
+
+  it("agrees with the summary when backend refund pages overlap", async () => {
+    const list = z.object({ items: z.array(z.unknown()) });
+    await seed({
+      intercept: (url, init) => {
+        const refundList =
+          url.pathname === "/admin/payments/needs-refund" ||
+          (url.pathname === "/admin/orders" &&
+            url.searchParams.get("payment_status") === "refund_pending");
+        if (!refundList) return undefined;
+        const next_cursor = url.searchParams.has("cursor") ? null : "overlap";
+        url.searchParams.delete("cursor");
+        return fetch(url, init).then(async (response) =>
+          Response.json({ ...list.parse(await response.json()), next_cursor }),
+        );
+      },
+    });
+    const seen = await everyPage({ tab: "refunds" });
+    expect(seen).toHaveLength(2);
+    const summary = await harness.owner.get("/orders/summary");
+    expect(summary.status).toBe(200);
+    expect(summary.body).toMatchObject({ refunds: seen.length });
   });
 
   it("finds a payment by phone and leaves payments out of a number search", async () => {

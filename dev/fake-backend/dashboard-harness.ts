@@ -21,6 +21,7 @@ type Agent = ReturnType<typeof request>;
 interface HarnessOptions {
   memory?: ReturnType<typeof createDetailMemory>;
   intercept?: Intercept;
+  now?: () => number;
 }
 
 async function signedInSeller(app: Agent, state: State, email: string) {
@@ -51,7 +52,8 @@ async function signedInSeller(app: Agent, state: State, email: string) {
 }
 
 export async function dashboardHarness(options: HarnessOptions = {}) {
-  const fake = createFakeBackend({ now: () => NOW });
+  const now = options.now ?? (() => NOW);
+  const fake = createFakeBackend({ now, ...(options.now === undefined ? {} : { authNow: now }) });
   const server = fake.app.listen(0, "127.0.0.1");
   await once(server, "listening");
   const { port } = server.address() as AddressInfo;
@@ -67,7 +69,7 @@ export async function dashboardHarness(options: HarnessOptions = {}) {
       backendUrl: `http://127.0.0.1:${String(port)}`,
       backendOrigin: origin,
       publicOrigin: origin,
-      now: () => NOW,
+      now,
       fetcher,
       log,
       ...(options.memory === undefined ? {} : { detailMemory: options.memory }),

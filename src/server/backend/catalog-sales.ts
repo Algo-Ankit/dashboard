@@ -2,16 +2,25 @@ import { istDayRange } from "../../shared/clock.js";
 import { ListLimitError } from "./client.js";
 import type { createDetailMemory } from "./detail-memory.js";
 import { loadDetails } from "./details.js";
-import type { OrderReader, Scope } from "./orders.js";
+import { type OrderReader, pendingSale, sale, type Scope } from "./orders.js";
 
 type Memory = ReturnType<typeof createDetailMemory>;
-type OrderLine = NonNullable<ReturnType<Memory["orders"]["get"]>>["lines"][number];
+export type SalesLine = NonNullable<ReturnType<Memory["orders"]["get"]>>["lines"][number];
 type Order = Awaited<ReturnType<OrderReader["orders"]>>[number];
 
 export interface SalesSources {
   reader: OrderReader;
   memory: Memory;
   now: () => number;
+}
+
+export function saleWithin(from: string, to: string, now: number) {
+  const start = Date.parse(from);
+  const end = Date.parse(to);
+  return (order: Order) => {
+    const at = Date.parse(order.created_at);
+    return sale(order) && at >= start && at < end && at <= now;
+  };
 }
 
 async function orderIds(
@@ -35,7 +44,7 @@ export function recentOrderIds(sources: SalesSources, scope: Scope, now: number)
     sources.reader,
     scope,
     { created_from: from, created_to: to },
-    (row) => row.fulfillment_status !== "cancelled" && row.status !== "cancelled",
+    saleWithin(from, to, now),
   );
 }
 
@@ -44,10 +53,7 @@ export function pendingOrderIds(sources: SalesSources, scope: Scope) {
     sources.reader,
     scope,
     { payment_status: "paid", fulfillment_status: "unfulfilled" },
-    (row) =>
-      row.payment_status === "paid" &&
-      row.fulfillment_status === "unfulfilled" &&
-      row.status !== "cancelled",
+    pendingSale,
   );
 }
 
@@ -71,7 +77,7 @@ export function salesLines(
 export function unitTotals(
   ids: string[] | null,
   details: Awaited<ReturnType<typeof salesLines>>,
-  keyOf: (line: OrderLine) => string,
+  keyOf: (line: SalesLine) => string,
 ) {
   if (ids === null) return null;
   const counts = new Map<string, number>();
@@ -88,4 +94,8 @@ export function unitTotals(
 
 export function unitsFor(totals: Map<string, number> | null, key: string): number | null {
   return totals === null ? null : (totals.get(key) ?? 0);
+}
+
+export function variantKey({ product_id, variant_id }: { product_id: string; variant_id: string }) {
+  return JSON.stringify([product_id, variant_id]);
 }
